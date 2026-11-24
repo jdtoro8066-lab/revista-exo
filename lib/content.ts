@@ -131,6 +131,15 @@ export const illustrations: Illustration[] = [
 
 export const videos: VideoProject[] = [
   {
+    id: 'figuras-3d',
+    title: 'Figuras 3D',
+    category: 'Modelado · Animación 3D',
+    description: 'Las piezas de la sala de volumen cobran vida: modelado, materiales y movimiento de las figuras de EXO.',
+    duration: 'YouTube',
+    thumbnail: '/videos/figuras-3d.jpg',
+    source: { kind: 'youtube', id: 'bP890Wiw7zM' },
+  },
+  {
     id: 'proceso-portada',
     title: 'Proceso: el jinete de la portada',
     category: 'Proceso creativo',
