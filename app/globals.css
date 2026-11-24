@@ -1,0 +1,107 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+  Licensed Futura: place files in /public/fonts and uncomment.
+  The display stack already lists "Futura PT" / "Futura" first.
+
+@font-face {
+  font-family: 'Futura PT';
+  src: url('/fonts/futura-pt-medium.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+*/
+
+@theme inline {
+  --font-display: 'Futura PT', 'Futura', var(--font-jost), ui-sans-serif, sans-serif;
+  --font-sans: var(--font-hind), ui-sans-serif, system-ui, sans-serif;
+
+  --color-exo-blue: #075681;
+  --color-exo-deep: #062d4b;
+  --color-exo-red: #ff3528;
+  --color-exo-cream: #f5e9c9;
+
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+:root {
+  color-scheme: dark;
+  --background: #062d4b;
+  --foreground: #f5e9c9;
+  --card: #075681;
+  --card-foreground: #f5e9c9;
+  --popover: #062d4b;
+  --popover-foreground: #f5e9c9;
+  --primary: #ff3528;
+  --primary-foreground: #f5e9c9;
+  --secondary: #075681;
+  --secondary-foreground: #f5e9c9;
+  --muted: #0a3c60;
+  --muted-foreground: rgb(245 233 201 / 0.72);
+  --accent: #ff3528;
+  --accent-foreground: #f5e9c9;
+  --destructive: #ff3528;
+  --border: rgb(245 233 201 / 0.16);
+  --input: rgb(245 233 201 / 0.2);
+  --ring: #ff3528;
+  --radius: 0.25rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  ::selection {
+    background: #ff3528;
+    color: #f5e9c9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+@utility exo-texture {
+  background-image:
+    radial-gradient(circle at 50% 40%, rgb(7 86 129 / 0.55), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.96 0 0 0 0 0.91 0 0 0 0 0.79 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@utility exo-dots {
+  background-image: radial-gradient(rgb(245 233 201 / 0.09) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
