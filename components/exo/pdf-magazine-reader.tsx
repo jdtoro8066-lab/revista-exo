@@ -55,12 +55,12 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
         if (!response.ok) throw new Error('The magazine PDF is not yet in /public')
         if (!window.pdfjsLib) {
           await new Promise<void>((resolve, reject) => {
-            script = document.createElement('script')
+            script = window.document.createElement('script')
             script.src = PDFJS_URL
             script.async = true
             script.onload = () => resolve()
             script.onerror = () => reject(new Error('Unable to load PDF renderer'))
-            document.head.appendChild(script)
+            window.document.head.appendChild(script)
           })
         }
         const pdfjs = window.pdfjsLib
