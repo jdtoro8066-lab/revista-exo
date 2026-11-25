@@ -157,9 +157,62 @@ function MagicCard({
               aria-label={'Revelar la historia de ' + lore.heading}
               className="group relative block h-full w-full cursor-pointer text-left focus-visible:outline-4 focus-visible:outline-offset-[-4px] focus-visible:outline-exo-red"
             >
-              <span aria-hidden="true" className="pointer-events-none absolute inset-[10px] border border-[#F6ECD3]/45" />
+              {/* Jitter-inspired textured color mosaic, behind the figure.
+                  Blocks slide across rows and rise/fall continuously, but never
+                  paint over the original illustration or its title. */}
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+                {Array.from({ length: 4 }, (_, row) => (
+                  <motion.div
+                    key={row}
+                    className="absolute -left-[17%] grid h-1/4 w-[134%] grid-cols-5"
+                    style={{ top: row * 25 + '%' }}
+                    initial={false}
+                    animate={reduced ? undefined : {
+                      x: row % 2 ? ['-8%', '10%', '0%', '-8%'] : ['8%', '-10%', '0%', '8%'],
+                    }}
+                    transition={{
+                      duration: 6.8 + row * 0.6,
+                      repeat: Infinity,
+                      ease: 'easeInOut',
+                      times: [0, 0.33, 0.67, 1],
+                    }}
+                  >
+                    {Array.from({ length: 5 }, (_, col) => {
+                      const color = MOSAIC_COLORS[(row * 3 + col * 2 + index) % MOSAIC_COLORS.length]
+                      return (
+                        <motion.span
+                          key={col}
+                          className="relative block h-full overflow-hidden border border-[#F6ECD3]/15"
+                          style={{ backgroundColor: color }}
+                          initial={false}
+                          animate={reduced ? undefined : {
+                            y: (row + col) % 2 ? ['0%', '12%', '-9%', '0%'] : ['0%', '-12%', '9%', '0%'],
+                            scaleX: [1, 0.87, 1.05, 1],
+                          }}
+                          transition={{
+                            duration: 4.6 + ((row + col) % 4) * 0.8,
+                            repeat: Infinity,
+                            ease: 'easeInOut',
+                            delay: (row + col) * 0.12,
+                          }}
+                        >
+                          <span
+                            className="absolute inset-0 opacity-30"
+                            style={{
+                              backgroundImage: 'url(' + TEXTURE + ')',
+                              backgroundSize: '150px 170px',
+                            }}
+                          />
+                        </motion.span>
+                      )
+                    })}
+                  </motion.div>
+                ))}
+                <div className="absolute inset-0 bg-gradient-to-b from-[#062D4B]/5 via-transparent to-[#062D4B]/30" />
+              </div>
+              <span aria-hidden="true" className="pointer-events-none absolute inset-[10px] z-20 border border-[#F6ECD3]/45" />
               <motion.span
-                className="pointer-events-none absolute inset-[3%]"
+                className="pointer-events-none absolute inset-[1%] z-10"
                 whileHover={reduced ? undefined : { scale: 1.035, y: -4 }}
                 transition={{ duration: 0.5 }}
               >
@@ -169,7 +222,7 @@ function MagicCard({
                   <Image src={item.src} alt="" fill sizes="(min-width: 768px) 33vw, 100vw" className="object-contain" />
                 )}
               </motion.span>
-              <span className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center bg-gradient-to-t from-[#062D4B]/90 via-[#062D4B]/55 to-transparent px-3 pb-5 pt-16 text-center">
+              <span className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center bg-gradient-to-t from-[#062D4B]/90 via-[#062D4B]/55 to-transparent px-3 pb-5 pt-16 text-center">
                 <span className="mb-1 font-display text-[0.6rem] uppercase tracking-[0.32em] text-[#FBB728]">Carta {String(index + 1).padStart(2, '0')}</span>
                 <span className="font-display text-lg font-semibold uppercase tracking-[0.08em] text-[#F6ECD3] md:text-xl">{lore.heading}</span>
                 <span className="mt-2 flex items-center gap-1.5 font-display text-[0.58rem] uppercase tracking-[0.2em] text-[#F6ECD3]/80">
@@ -179,77 +232,6 @@ function MagicCard({
               </span>
             </button>
           </div>
-
-          {/* A living editorial mosaic: entire horizontal strips of rectangular
-              color panels and image windows slide like the supplied Jitter
-              reference. Individual blocks also lift vertically. This isn't a
-              flashing overlay; the artwork is genuinely revealed between tiles. */}
-          {!reduced && !flipped && (
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
-              {Array.from({ length: 4 }, (_, row) => (
-                <motion.div
-                  key={row}
-                  className="absolute left-[-25%] grid h-1/4 w-[150%] grid-cols-6"
-                  style={{ top: row * 25 + '%' }}
-                  initial={false}
-                  animate={{
-                    x: row % 2 === 0 ? ['0%', '15%', '0%', '-15%', '0%'] : ['-15%', '0%', '15%', '0%', '-15%'],
-                  }}
-                  transition={{
-                    duration: 7.2 + row * 0.55,
-                    ease: 'easeInOut',
-                    times: [0, 0.25, 0.5, 0.75, 1],
-                    repeat: Infinity,
-                  }}
-                >
-                  {Array.from({ length: 6 }, (_, col) => {
-                    const signature = (col * 7 + row * 5 + index * 3) % 9
-                    const colored = signature < 4
-                    const imageWindow = signature === 4 || signature === 7
-                    return (
-                      <motion.div
-                        key={col}
-                        className="relative h-full overflow-hidden border-[0.5px] border-[#F6ECD3]/10"
-                        initial={false}
-                        animate={{
-                          y: (row + col) % 3 === 0 ? ['0%', '-25%', '0%', '25%', '0%'] : ['0%', '20%', '0%', '-20%', '0%'],
-                          opacity: colored ? [0.88, 0.98, 0.88, 0.94, 0.88] : [0.88, 0.94, 0.88, 1, 0.88],
-                        }}
-                        transition={{
-                          duration: 6.4 + ((row + col) % 3) * 0.9,
-                          repeat: Infinity,
-                          ease: 'easeInOut',
-                          delay: (row * 2 + col) * 0.11,
-                        }}
-                        style={colored ? {
-                          backgroundColor: MOSAIC_COLORS[(index + row * 2 + col) % MOSAIC_COLORS.length],
-                        } : imageWindow ? {
-                          backgroundColor: '#F6ECD3',
-                          backgroundImage: 'url("' + item.src + '")',
-                          backgroundSize: '400% 400%',
-                          backgroundPosition: (Math.min(3, col % 4) * 100 / 3) + '% ' + (row * 100 / 3) + '%',
-                          backgroundRepeat: 'no-repeat',
-                        } : {
-                          backgroundColor: 'transparent',
-                        }}
-                      >
-                        {colored && (
-                          <span
-                            className="absolute inset-0 opacity-25"
-                            style={{ backgroundImage: 'url(' + TEXTURE + ')', backgroundSize: '140px 160px' }}
-                          />
-                        )}
-                      </motion.div>
-                    )
-                  })}
-                </motion.div>
-              ))}
-              {/* A light grid ties the motion together without hiding the art. */}
-              <div className="absolute inset-0 grid grid-cols-4 grid-rows-4 opacity-15">
-                {Array.from({ length: 16 }, (_, cell) => <span key={cell} className="border border-[#F6ECD3]/35" />)}
-              </div>
-            </div>
-          )}
 
           {/* The back is a legible folklore story card. */}
           <div
