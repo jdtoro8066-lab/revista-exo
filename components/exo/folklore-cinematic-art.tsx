@@ -91,10 +91,8 @@ export function FolkloreCinematicArt({
 
   return (
     <div className="pointer-events-none absolute inset-0 isolate overflow-hidden">
-      {/* Each character has its own palette color. This only affects their
-          illustration frame, not the gallery or any other part of the site. */}
-      <div className="absolute inset-0" style={{ backgroundColor: theme.background }} />
-
+      {/* The parent supplies the palette background so animated Jitter tiles
+          remain visible behind each character. */}
       <motion.div
         aria-hidden="true"
         className="absolute inset-[12%] rounded-full"
