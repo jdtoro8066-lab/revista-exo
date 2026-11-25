@@ -72,7 +72,7 @@ function CurlingSheet({ turn, progress, totalPages }: { turn: PageTurn; progress
     return clamp(top + (bottom - top) * easing + curve)
   }
 
-  const pathFor = (p: number, kind: 'front' | 'back' | 'shadow') => {
+  const pathFor = (p: number, kind: 'front' | 'reveal' | 'back' | 'shadow') => {
     const samples = Array.from({ length: 21 }, (_, i) => i / 20)
     const band = (0.04 + 0.16 * Math.sin(Math.PI * p)) * Math.min(1, p * 8, (1 - p) * 8)
     const edge = (y: number) => mirror(fold(p, y))
@@ -81,9 +81,13 @@ function CurlingSheet({ turn, progress, totalPages }: { turn: PageTurn; progress
     const pct = (x: number) => (x * 100).toFixed(2) + '%'
     const line = (fn: (y: number) => number, reverse = false) =>
       (reverse ? [...samples].reverse() : samples).map((y) => `${pct(fn(y))} ${pct(y)}`)
-    if (kind === 'front') {
-      const fixed = forward ? '0%' : '100%'
-      return `polygon(${fixed} 0%, ${line(edge).join(', ')}, ${fixed} 100%)`
+    if (kind === 'front' || kind === 'reveal') {
+      const fixed = kind === 'front'
+        ? (forward ? '0%' : '100%')
+        : (forward ? '100%' : '0%')
+      return kind === 'front'
+        ? `polygon(${fixed} 0%, ${line(edge).join(', ')}, ${fixed} 100%)`
+        : `polygon(${line(edge).join(', ')}, ${fixed} 100%, ${fixed} 0%)`
     }
     const first = kind === 'back' ? edge : innerShadow
     const second = kind === 'back' ? outer : outer
@@ -91,6 +95,7 @@ function CurlingSheet({ turn, progress, totalPages }: { turn: PageTurn; progress
   }
 
   const frontClip = useTransform(progress, (p) => pathFor(p, 'front'))
+  const revealClip = useTransform(progress, (p) => pathFor(p, 'reveal'))
   const backClip = useTransform(progress, (p) => pathFor(p, 'back'))
   const shadowClip = useTransform(progress, (p) => pathFor(p, 'shadow'))
   const foldShine = useTransform(progress, [0, 0.23, 0.52, 0.78, 1], [0, 0.42, 0.8, 0.38, 0])
@@ -98,15 +103,17 @@ function CurlingSheet({ turn, progress, totalPages }: { turn: PageTurn; progress
 
   return (
     <>
-      {/* The first spread must not appear while the reader is still holding the cover.
-          Keep the empty left half visible until the cover turn is fully committed. */}
-      {turn.from !== 1 && turn.to !== 1 ? (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={pageArtworkStyle(turn.next, turn.to, totalPages)}
-        />
-      ) : null}
+      {/* Reveal actual pixels of the incoming page only in the area uncovered
+          by the moving paper edge. No fade/opacity: the page peeks out as
+          the corner is lifted and retracts if the gesture is reversed. */}
+      <motion.div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          clipPath: revealClip,
+          ...pageArtworkStyle(turn.next, turn.to, totalPages),
+        }}
+      />
       <motion.div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
@@ -133,9 +140,9 @@ function CurlingSheet({ turn, progress, totalPages }: { turn: PageTurn; progress
         className="pointer-events-none absolute inset-0"
         style={{
           clipPath: backClip,
-          backgroundImage: `linear-gradient(${forward ? '102deg' : '258deg'}, rgba(30,28,24,0.32), rgba(247,244,228,0.88) 34%, rgba(255,255,250,0.97) 52%, rgba(95,83,69,0.26) 92%), url("${turn.previous}")`,
-          backgroundSize: turn.from === 1 || turn.from === totalPages ? '100% 100%, auto 100%' : '100% 100%, 100% 100%',
-          backgroundPosition: turn.from === 1 ? 'center, right center' : turn.from === totalPages ? 'center, left center' : 'center',
+          backgroundImage: `linear-gradient(${forward ? '102deg' : '258deg'}, rgba(30,28,24,0.32), rgba(247,244,228,0.88) 34%, rgba(255,255,250,0.97) 52%, rgba(95,83,69,0.26) 92%), url("${turn.previous}"), linear-gradient(#f3efe6, #f3efe6)`,
+          backgroundSize: turn.from === 1 || turn.from === totalPages ? '100% 100%, auto 100%, 100% 100%' : '100% 100%, 100% 100%, 100% 100%',
+          backgroundPosition: turn.from === 1 ? 'center, right center, center' : turn.from === totalPages ? 'center, left center, center' : 'center',
           backgroundRepeat: 'no-repeat',
           boxShadow: 'inset 0 0 12px rgba(38,32,23,0.22)',
         }}
