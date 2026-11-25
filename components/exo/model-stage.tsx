@@ -196,6 +196,7 @@ function Slot({
   interactedRef,
   onMeasure,
   children,
+  fadeMaterials = true,
 }: {
   id: string
   active: boolean
@@ -204,6 +205,7 @@ function Slot({
   interactedRef: RefObject<boolean>
   onMeasure: (id: string, m: Measure) => void
   children: ReactNode
+  fadeMaterials?: boolean
 }) {
   const outer = useRef<THREE.Group>(null)
   const inner = useRef<THREE.Group>(null)
@@ -258,7 +260,7 @@ function Slot({
 
     const alpha = Math.min(1, e * 1.15)
     g.visible = s.p > 0.002
-    if (Math.abs(alpha - s.alpha) > 0.001) {
+    if (fadeMaterials && Math.abs(alpha - s.alpha) > 0.001) {
       applyOpacity(content, cache, alpha)
       s.alpha = alpha
     }
@@ -380,7 +382,6 @@ export default function ModelStage({
   handleRef,
   onInteract,
   onReady,
-  preview = false,
 }: {
   entries: StageEntry[]
   activeKey: string
@@ -391,7 +392,6 @@ export default function ModelStage({
   handleRef: RefObject<StageHandle | null>
   onInteract: () => void
   onReady: () => void
-  preview?: boolean
 }) {
   const [displayed, setDisplayed] = useState<string | null>(activeKey)
   const [introKey] = useState(activeKey)
@@ -412,8 +412,8 @@ export default function ModelStage({
 
   return (
     <Canvas
-      shadows={!preview}
-      dpr={preview ? [1, 1] : level === 'full' ? [1, 2] : [1, 1.5]}
+      shadows
+      dpr={level === 'full' ? [1, 2] : [1, 1.5]}
       frameloop={paused ? 'never' : 'always'}
       camera={{ position: [0, 0.9, 8], fov: 36 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
@@ -424,13 +424,14 @@ export default function ModelStage({
       <pointLight position={[-4, 1, -2]} intensity={20} color={RED} />
       <directionalLight position={[0, 3, -5]} intensity={1.2} color={CREAM} />
 
-      {entries.map((entry) => (
+      {entries.filter((entry) => entry.key === displayed).map((entry) => (
         <Slot
           key={entry.key}
           id={entry.key}
           active={displayed === entry.key}
           intro={entry.key === introKey}
           level={level}
+          fadeMaterials={!entry.url && !entry.model?.modelUrl}
           interactedRef={interacted}
           onMeasure={(id, m) => {
             measures.current[id] = m
@@ -449,11 +450,11 @@ export default function ModelStage({
       ))}
 
       <group ref={shadow} position={[0, -1.45, 0]}>
-        {!preview && <ContactShadows opacity={0.55} scale={9} blur={2.6} far={3} resolution={512} color="#000" />}
+        <ContactShadows opacity={0.55} scale={9} blur={2.6} far={3} resolution={512} color="#000" />
       </group>
 
       <Suspense fallback={null}>
-        <Environment resolution={preview ? 64 : 256}>
+        <Environment resolution={256}>
           <Lightformer form="rect" intensity={3} position={[0, 4, 3]} scale={[6, 2, 1]} color={CREAM} />
           <Lightformer form="rect" intensity={2} position={[-4, 1, -2]} scale={[2, 4, 1]} color={RED} />
           <Lightformer form="rect" intensity={1.5} position={[4, 0, 2]} scale={[2, 4, 1]} color={BLUE} />
@@ -461,7 +462,6 @@ export default function ModelStage({
       </Suspense>
 
       <OrbitControls
-        enabled={!preview}
         ref={controls as never}
         makeDefault
         enablePan
