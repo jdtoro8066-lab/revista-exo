@@ -276,7 +276,8 @@ function CameraRig({
       if (m) {
         const vFov = THREE.MathUtils.degToRad(camera.fov)
         const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect)
-        r.fitDist = (m.radius / Math.sin(Math.min(vFov, hFov) / 2)) * 1.04
+        // Keep the full character comfortably framed with extra space around it.
+        r.fitDist = (m.radius / Math.sin(Math.min(vFov, hFov) / 2)) * 1.5
         r.dist = r.fitDist
         r.animating = true
         r.fitted = displayed
@@ -355,7 +356,7 @@ export default function ModelStage({
       shadows={!isHeavyGlb}
       dpr={Math.min(dpr, level === 'full' ? 1.5 : 1.15)}
       frameloop={paused ? 'never' : 'always'}
-      camera={{ position: [0, 0.9, 8], fov: 36 }}
+      camera={{ position: [0, 1.1, 11], fov: 36 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       onCreated={onReady}
     >
