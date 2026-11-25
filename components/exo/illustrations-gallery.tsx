@@ -185,8 +185,13 @@ function MagicCard({
             </button>
           </div>
 
-          {/* The back is a legible folklore story card. */}
+          {/* Double-click the story side to return; the Volver button remains available. */}
           <div
+            onDoubleClick={(event) => {
+              if (!flipped || (event.target as HTMLElement).closest('button')) return
+              turn(false)
+            }}
+            title={flipped ? 'Doble clic para volver al frente' : undefined}
             className="absolute inset-0 overflow-hidden border border-[#FBB728]/75 bg-[#092D49] text-[#F6ECD3] shadow-[0_22px_45px_rgba(0,0,0,0.35)]"
             style={{
               transform: reduced ? undefined : 'rotateY(180deg)',
