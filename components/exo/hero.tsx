@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import { useRef } from 'react'
-import { motion, useScroll, useTransform } from 'motion/react'
+import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react'
 import { ArrowDown } from 'lucide-react'
 import { currentIssue } from '@/lib/content'
 import { CornerKnot, DiamondRule } from './ornaments'
@@ -20,6 +20,7 @@ export function ExoLogo({ className }: { className?: string }) {
 
 export function Hero() {
   const ref = useRef<HTMLElement>(null)
+  const reducedMotion = useReducedMotion()
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] })
   const coverY = useTransform(scrollYProgress, [0, 1], [0, 120])
   const textY = useTransform(scrollYProgress, [0, 1], [0, -60])
@@ -74,7 +75,28 @@ export function Hero() {
             transition={{ duration: 1.4, delay: 0.9, ease }}
           >
             <h1 className="sr-only">EXO — Donde habitan los relatos antiguos</h1>
-            <ExoLogo className="w-full max-w-md -ml-4" />
+            <motion.div
+              className="w-full max-w-md -ml-4"
+              initial={{ filter: 'brightness(1) saturate(1) drop-shadow(0 0 0px rgba(255,53,40,0))' }}
+              animate={reducedMotion ? undefined : {
+                filter: [
+                  'brightness(1) saturate(1) drop-shadow(0 0 0px rgba(255,53,40,0))',
+                  'brightness(1.13) saturate(1.17) drop-shadow(0 0 11px rgba(255,53,40,0.38))',
+                  'brightness(1.24) saturate(1.3) drop-shadow(0 0 20px rgba(255,53,40,0.63))',
+                  'brightness(1.08) saturate(1.08) drop-shadow(0 0 8px rgba(255,53,40,0.22))',
+                  'brightness(1) saturate(1) drop-shadow(0 0 0px rgba(255,53,40,0))',
+                ],
+              }}
+              transition={{
+                delay: 2.35,
+                duration: 2.5,
+                times: [0, 0.23, 0.46, 0.74, 1],
+                ease: 'easeInOut',
+                repeat: 0,
+              }}
+            >
+              <ExoLogo className="w-full" />
+            </motion.div>
           </motion.div>
 
           <div className="max-w-md">
