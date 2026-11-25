@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import { useRef, useState } from 'react'
-import { AnimatePresence, motion, useScroll, useTransform } from 'motion/react'
+import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from 'motion/react'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import type { Illustration } from '@/lib/content'
 import { useDialogKeys } from '@/lib/hooks'
@@ -20,19 +20,27 @@ const layout = [
 
 function GalleryItem({ item, index, onOpen }: { item: Illustration; index: number; onOpen: () => void }) {
   const ref = useRef<HTMLLIElement>(null)
+  const reducedMotion = useReducedMotion()
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] })
   const y = useTransform(scrollYProgress, [0, 1], [index % 2 === 0 ? 30 : 60, index % 2 === 0 ? -30 : -60])
 
   return (
     <motion.li
       ref={ref}
-      initial={{ opacity: 0, y: 80, scale: index === 0 ? 1.08 : 1 }}
-      whileInView={{ opacity: 1, y: 0, scale: 1 }}
-      viewport={{ once: true, margin: '-80px' }}
-      transition={{ duration: 1.1, delay: (index % 3) * 0.12, ease: [0.22, 1, 0.36, 1] }}
+      initial={reducedMotion ? false : { opacity: 0, y: 54, rotateX: 12, rotateY: index % 2 === 0 ? -7 : 7, scale: 0.965 }}
+      whileInView={{ opacity: 1, y: 0, rotateX: 0, rotateY: 0, scale: 1 }}
+      viewport={{ once: true, margin: '-60px' }}
+      transition={{ duration: reducedMotion ? 0 : 0.95, delay: reducedMotion ? 0 : (index % 3) * 0.14, ease: [0.22, 1, 0.36, 1] }}
+      style={{ transformPerspective: 1200, transformOrigin: '50% 65%' }}
       className={cn('group', layout[index % layout.length])}
     >
-      <button type="button" onClick={onOpen} className="block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-exo-red">
+      <motion.button
+        type="button"
+        onClick={onOpen}
+        initial="rest"
+        whileHover={reducedMotion ? undefined : 'hover'}
+        className="block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-exo-red"
+      >
         <div className="relative overflow-hidden bg-exo-blue/30" style={{ aspectRatio: `${item.width} / ${item.height}` }}>
           <motion.div layoutId={`ill-${item.id}`} className="absolute inset-0">
             <Image
@@ -40,9 +48,20 @@ function GalleryItem({ item, index, onOpen }: { item: Illustration; index: numbe
               alt={item.title}
               fill
               sizes="(min-width: 768px) 60vw, 100vw"
-              className="object-contain transition-transform duration-[1.4s] ease-out group-hover:scale-[1.04]"
+              className="object-contain"
             />
           </motion.div>
+          {/* A single soft beam crosses the art on desktop hover. The image
+              itself stays at its original size and colors, never cropped. */}
+          {!reducedMotion ? (
+            <motion.span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-[19deg]"
+              style={{ background: 'linear-gradient(90deg, transparent 0%, rgba(255,244,213,0.06) 23%, rgba(255,249,231,0.26) 50%, rgba(255,244,213,0.07) 76%, transparent 100%)' }}
+              variants={{ rest: { x: '-135%' }, hover: { x: '325%' } }}
+              transition={{ duration: 1.05, ease: [0.25, 0.75, 0.3, 1] }}
+            />
+          ) : null}
           <span aria-hidden="true" className="absolute left-4 top-4 size-3 rotate-45 bg-exo-red opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
         </div>
         <motion.div style={{ y }} className="mt-5 flex items-baseline justify-between gap-4">
@@ -52,7 +71,7 @@ function GalleryItem({ item, index, onOpen }: { item: Illustration; index: numbe
           </div>
           <p className="shrink-0 text-sm text-exo-cream/50">{item.year}</p>
         </motion.div>
-      </button>
+      </motion.button>
     </motion.li>
   )
 }
