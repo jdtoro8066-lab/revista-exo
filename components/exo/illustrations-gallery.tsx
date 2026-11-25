@@ -6,7 +6,6 @@ import { Expand, RotateCcw, Sparkles } from 'lucide-react'
 import type { Illustration } from '@/lib/content'
 import { useDialogKeys } from '@/lib/hooks'
 import { IllustrationExperience } from './illustration-puzzle'
-import { BabaYagaMaze } from './baba-yaga-maze'
 import { FolkloreCinematicArt } from './folklore-cinematic-art'
 import { SectionHeading } from './ornaments'
 
@@ -291,7 +290,7 @@ export function IllustrationsGallery({ items }: { items: Illustration[] }) {
           <SectionHeading
             eyebrow="Galería encantada"
             title="Ilustraciones"
-            description="Descubre seis cartas de cuentos eslavos. Juega el laberinto de Baba Yagá y resuelve los rompecabezas de los demás personajes."
+            description="Descubre seis cartas de cuentos eslavos, sus relatos y sus colores. Amplía cada ilustración y resuelve su rompecabezas para recibir un mensaje mágico."
           />
         </div>
 
@@ -338,9 +337,6 @@ export function IllustrationsGallery({ items }: { items: Illustration[] }) {
 
       <AnimatePresence>
         {current && (
-          current.id === 'baba-yaga' ? (
-            <BabaYagaMaze key={current.id} onClose={() => setOpenIndex(null)} />
-          ) : (
           <IllustrationExperience
             key={current.id}
             illustration={current}
@@ -348,7 +344,6 @@ export function IllustrationsGallery({ items }: { items: Illustration[] }) {
             onPrevious={() => step(-1)}
             onNext={() => step(1)}
           />
-          )
         )}
       </AnimatePresence>
     </section>
