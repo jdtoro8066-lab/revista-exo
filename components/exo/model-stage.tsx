@@ -461,7 +461,11 @@ export default function ModelStage({
       <OrbitControls
         ref={controls as never}
         makeDefault
-        enablePan={false}
+        enablePan
+        panSpeed={1.15}
+        screenSpacePanning
+        mouseButtons={{ LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }}
+        touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
         enableZoom={zoomEnabled}
         zoomSpeed={0.6}
         rotateSpeed={0.7}
