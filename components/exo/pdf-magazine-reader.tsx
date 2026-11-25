@@ -55,8 +55,8 @@ type PageTurn = { from: number; to: number; direction: number; previous: string;
 
 /**
  * Flexible paper approximation: the turning front is clipped by a curved edge
- * moving from the lower outer corner toward the spine. A narrow reflective
- * underside and moving cast shadow track the fold instead of rotating a rigid
+ * moving from the lower outer corner toward the spine. The printed face and
+ * paper underside are opaque; the next page appears only as it is uncovered.
  * rectangular panel. All pixels still come from the original PDF pages.
  */
 function CurlingSheet({ turn, progress, totalPages }: { turn: PageTurn; progress: MotionValue<number>; totalPages: number }) {
@@ -72,12 +72,11 @@ function CurlingSheet({ turn, progress, totalPages }: { turn: PageTurn; progress
     return clamp(top + (bottom - top) * easing + curve)
   }
 
-  const pathFor = (p: number, kind: 'front' | 'reveal' | 'back' | 'shadow') => {
+  const pathFor = (p: number, kind: 'front' | 'reveal' | 'back') => {
     const samples = Array.from({ length: 21 }, (_, i) => i / 20)
     const band = (0.04 + 0.16 * Math.sin(Math.PI * p)) * Math.min(1, p * 8, (1 - p) * 8)
     const edge = (y: number) => mirror(fold(p, y))
     const outer = (y: number) => mirror(clamp(fold(p, y) + band))
-    const innerShadow = (y: number) => mirror(clamp(fold(p, y) - band * 0.7))
     const pct = (x: number) => (x * 100).toFixed(2) + '%'
     const line = (fn: (y: number) => number, reverse = false) =>
       (reverse ? [...samples].reverse() : samples).map((y) => `${pct(fn(y))} ${pct(y)}`)
@@ -89,17 +88,14 @@ function CurlingSheet({ turn, progress, totalPages }: { turn: PageTurn; progress
         ? `polygon(${fixed} 0%, ${line(edge).join(', ')}, ${fixed} 100%)`
         : `polygon(${line(edge).join(', ')}, ${fixed} 100%, ${fixed} 0%)`
     }
-    const first = kind === 'back' ? edge : innerShadow
-    const second = kind === 'back' ? outer : outer
+    const first = edge
+    const second = outer
     return `polygon(${line(first).join(', ')}, ${line(second, true).join(', ')})`
   }
 
   const frontClip = useTransform(progress, (p) => pathFor(p, 'front'))
   const revealClip = useTransform(progress, (p) => pathFor(p, 'reveal'))
   const backClip = useTransform(progress, (p) => pathFor(p, 'back'))
-  const shadowClip = useTransform(progress, (p) => pathFor(p, 'shadow'))
-  const foldShine = useTransform(progress, [0, 0.23, 0.52, 0.78, 1], [0, 0.42, 0.8, 0.38, 0])
-  const castShadow = useTransform(progress, [0, 0.45, 0.85, 1], [0, 0.65, 0.38, 0])
 
   return (
     <>
@@ -118,33 +114,16 @@ function CurlingSheet({ turn, progress, totalPages }: { turn: PageTurn; progress
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
-          clipPath: shadowClip,
-          opacity: castShadow,
-          background: forward
-            ? 'linear-gradient(90deg, transparent, rgba(1,12,23,0.7) 55%, rgba(1,12,23,0.08))'
-            : 'linear-gradient(270deg, transparent, rgba(1,12,23,0.7) 55%, rgba(1,12,23,0.08))',
-          filter: 'blur(10px)',
-        }}
-      />
-      <motion.div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
           clipPath: frontClip,
-          ...pageArtworkStyle(turn.previous, turn.from, totalPages),
-          filter: 'drop-shadow(2px 1px 4px rgba(0,0,0,0.2))',
-        }}
-      />
-      <motion.div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          clipPath: backClip,
-          backgroundImage: `linear-gradient(${forward ? '102deg' : '258deg'}, rgba(30,28,24,0.32), rgba(247,244,228,0.88) 34%, rgba(255,255,250,0.97) 52%, rgba(95,83,69,0.26) 92%), url("${turn.previous}"), linear-gradient(#f3efe6, #f3efe6)`,
-          backgroundSize: turn.from === 1 || turn.from === totalPages ? '100% 100%, auto 100%, 100% 100%' : '100% 100%, 100% 100%, 100% 100%',
-          backgroundPosition: turn.from === 1 ? 'center, right center, center' : turn.from === totalPages ? 'center, left center, center' : 'center',
+          // No alpha on printed sheets. For covers, only the physical half
+          // is paper; the unused opposite half remains empty.
+          backgroundColor: turn.from === 1 || turn.from === totalPages ? 'transparent' : '#f3efe6',
+          backgroundImage: turn.from === 1 || turn.from === totalPages
+            ? `url("${turn.previous}"), linear-gradient(to right, ${turn.from === 1 ? 'transparent 50%, #f3efe6 50%' : '#f3efe6 50%, transparent 50%'})`
+            : `url("${turn.previous}")`,
+          backgroundSize: turn.from === 1 || turn.from === totalPages ? 'auto 100%, 100% 100%' : '100% 100%',
+          backgroundPosition: turn.from === 1 ? 'right center, center' : turn.from === totalPages ? 'left center, center' : 'center',
           backgroundRepeat: 'no-repeat',
-          boxShadow: 'inset 0 0 12px rgba(38,32,23,0.22)',
         }}
       />
       <motion.div
@@ -152,11 +131,13 @@ function CurlingSheet({ turn, progress, totalPages }: { turn: PageTurn; progress
         className="pointer-events-none absolute inset-0"
         style={{
           clipPath: backClip,
-          opacity: foldShine,
-          background: forward
-            ? 'linear-gradient(110deg, transparent 3%, rgba(255,255,250,0.94) 42%, rgba(249,242,214,0.25) 68%, transparent)'
-            : 'linear-gradient(250deg, transparent 3%, rgba(255,255,250,0.94) 42%, rgba(249,242,214,0.25) 68%, transparent)',
-          mixBlendMode: 'screen',
+          // An opaque paper underside; never layer the next page or a
+          // translucent highlight through the folded sheet.
+          backgroundColor: '#f3efe6',
+          backgroundImage: 'linear-gradient(110deg, #ded8ca 0%, #faf7ed 38%, #f3efe6 75%, #e4dfd4 100%)',
+          backgroundSize: '100% 100%',
+          backgroundRepeat: 'no-repeat',
+          boxShadow: 'inset 0 0 10px rgba(60,50,35,0.14)',
         }}
       />
     </>
@@ -410,14 +391,6 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
                   {turn ? (
                     <CurlingSheet key={`${turn.from}-${turn.to}`} turn={turn} progress={curlProgress} totalPages={document?.numPages ?? 25} />
                   ) : null}
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0"
-                    style={{
-                      background: 'linear-gradient(127deg, rgba(255,255,255,0.17) 0%, transparent 23%, transparent 69%, rgba(243,234,207,0.07) 87%, rgba(10,24,31,0.14) 100%)',
-                      mixBlendMode: 'soft-light',
-                    }}
-                  />
                   <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-black/15 shadow-[0_0_12px_2px_rgba(0,0,0,0.12)]" />
                 </div>
               ) : (
