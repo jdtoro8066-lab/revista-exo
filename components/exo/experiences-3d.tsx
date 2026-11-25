@@ -127,20 +127,16 @@ function SwapOrnament({ id }: { id: number }) {
 export function Experiences3D({ items }: { items: ModelProject[] }) {
   const reduced = useReducedMotion() ?? false
   const isMobile = useMediaQuery('(max-width: 767px)')
-  const isCoarse = useMediaQuery('(pointer: coarse)')
   const level: MotionLevel = reduced ? 'none' : isMobile ? 'lite' : 'full'
 
   const sectionRef = useRef<HTMLElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const handleRef = useRef<StageHandle | null>(null)
-  const wheelTimer = useRef<number | undefined>(undefined)
 
   const [activeKey, setActiveKey] = useState(items[0].id)
   const [uploaded, setUploaded] = useState<Uploaded | null>(null)
   const [autoRotate, setAutoRotate] = useState(true)
   const [interacted, setInteracted] = useState(false)
-  const [engaged, setEngaged] = useState(false)
-  const [wheelHint, setWheelHint] = useState(false)
   const [ready, setReady] = useState(false)
   const [swaps, setSwaps] = useState(0)
   const [isFullscreen, setIsFullscreen] = useState(false)
@@ -175,15 +171,11 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
     if (uploaded) URL.revokeObjectURL(uploaded.url)
   }, [uploaded])
 
-  useEffect(() => () => window.clearTimeout(wheelTimer.current), [])
-
   const select = (key: string) => {
     if (key === activeKey) return
     setActiveKey(key)
     setSwaps((n) => n + 1)
   }
-
-  const zoomEnabled = engaged || isCoarse || isFullscreen
 
   return (
     <section
@@ -221,14 +213,7 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
               ref={stageRef}
               role="region"
               aria-label="Visor 3D interactivo"
-              onPointerDown={() => setEngaged(true)}
-              onPointerLeave={() => setEngaged(false)}
-              onWheel={() => {
-                if (zoomEnabled) return
-                setWheelHint(true)
-                window.clearTimeout(wheelTimer.current)
-                wheelTimer.current = window.setTimeout(() => setWheelHint(false), 1600)
-              }}
+              onContextMenu={(event) => event.preventDefault()}
               className="relative aspect-[4/5] overflow-hidden border border-exo-cream/10 bg-[radial-gradient(circle_at_50%_42%,#0a5f8f_0%,#062D4B_62%)] sm:aspect-[4/3] md:aspect-[16/11] [&:fullscreen]:aspect-auto"
             >
               {mountStage ? (
@@ -238,7 +223,7 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
                     activeKey={activeKey}
                     autoRotate={autoRotate && !reduced}
                     level={level}
-                    zoomEnabled={zoomEnabled}
+                    zoomEnabled={true}
                     paused={!stageVisible}
                     handleRef={handleRef}
                     onInteract={() => {
@@ -275,17 +260,7 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
 
               <div className="pointer-events-none absolute inset-x-0 top-14 flex justify-center md:top-auto md:bottom-20">
                 <AnimatePresence mode="wait">
-                  {wheelHint ? (
-                    <motion.p
-                      key="wheel"
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0 }}
-                      className="bg-exo-deep/80 px-3 py-2 font-display text-[0.6rem] uppercase tracking-[0.25em] text-exo-cream backdrop-blur"
-                    >
-                      Haz clic en el visor para usar la rueda
-                    </motion.p>
-                  ) : !interacted ? (
+                  {!interacted ? (
                     <motion.p
                       key="drag"
                       initial={{ opacity: 0 }}
@@ -295,7 +270,7 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
                       className="flex items-center gap-2 font-display text-[0.6rem] uppercase tracking-[0.3em] text-exo-cream/60"
                     >
                       <Move className="size-3.5" aria-hidden="true" />
-                      Arrastra para explorar
+                      Clic izquierdo: girar · Clic derecho: mover · Rueda: zoom
                     </motion.p>
                   ) : null}
                 </AnimatePresence>

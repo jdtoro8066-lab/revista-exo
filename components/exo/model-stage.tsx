@@ -461,7 +461,8 @@ export default function ModelStage({
       <OrbitControls
         ref={controls as never}
         makeDefault
-        enablePan={false}
+        enablePan
+        panSpeed={0.8}
         enableZoom={zoomEnabled}
         zoomSpeed={0.6}
         rotateSpeed={0.7}
