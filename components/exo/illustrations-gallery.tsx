@@ -23,10 +23,11 @@ function GalleryItem({ item, index, onOpen }: { item: Illustration; index: numbe
 
   return (
     <motion.li
-      initial={reducedMotion ? false : { opacity: 0, y: 18 }}
-      whileInView={{ opacity: 1, y: 0 }}
+      initial={reducedMotion ? false : { opacity: 0, y: 46, rotateX: 10, rotateY: index % 2 === 0 ? -6 : 6, scale: 0.965 }}
+      whileInView={{ opacity: 1, y: 0, rotateX: 0, rotateY: 0, scale: 1 }}
       viewport={{ once: true, amount: 0.12 }}
-      transition={{ duration: reducedMotion ? 0 : 0.55, delay: reducedMotion ? 0 : (index % 3) * 0.11, ease: 'easeOut' }}
+      transition={{ duration: reducedMotion ? 0 : 0.95, delay: reducedMotion ? 0 : (index % 3) * 0.13, ease: [0.22, 1, 0.36, 1] }}
+      style={{ transformPerspective: 1200, transformOrigin: '50% 60%' }}
       className={cn('group', layout[index % layout.length])}
     >
       <motion.button
@@ -37,14 +38,10 @@ function GalleryItem({ item, index, onOpen }: { item: Illustration; index: numbe
         className="block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-exo-red"
       >
         <div className="relative overflow-hidden bg-exo-blue/30" style={{ aspectRatio: `${item.width} / ${item.height}` }}>
-          {/* Reveal from bottom to top as each artwork enters the viewport. */}
+          {/* The entire artwork arrives in 3D; no curtain crop or distortion. */}
           <motion.div
             layoutId={`ill-${item.id}`}
             className="absolute inset-0 overflow-hidden"
-            initial={reducedMotion ? false : { clipPath: 'inset(100% 0% 0% 0%)' }}
-            whileInView={{ clipPath: 'inset(0% 0% 0% 0%)' }}
-            viewport={{ once: true, amount: 0.08 }}
-            transition={{ duration: reducedMotion ? 0 : 1, delay: reducedMotion ? 0 : (index % 3) * 0.12, ease: [0.22, 1, 0.36, 1] }}
           >
             {/* Give the original artwork breathing room so hover zoom never crops it. */}
             <motion.div
@@ -110,7 +107,7 @@ export function IllustrationsGallery({ items }: { items: Illustration[] }) {
           <SectionHeading
             eyebrow="Galería"
             title="Ilustraciones"
-            description="Seis ilustraciones originales de EXO que se descubren al recorrer la galería. Acércate a cada obra y explórala con un toque."
+            description="Seis ilustraciones originales de EXO que aparecen con profundidad al recorrer la galería. Explora cada obra acercando el cursor o tocándola."
           />
         </div>
 
