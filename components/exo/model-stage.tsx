@@ -17,7 +17,7 @@ export type MotionLevel = 'full' | 'lite' | 'none'
 export type StageHandle = { reset: () => void; zoom: (factor: number) => void }
 export type StageEntry = { key: string; model?: ModelProject; url?: string }
 
-type Measure = { radius: number; bottom: number }
+type Measure = { radius: number; bottom: number; bounds: THREE.Box3 }
 
 const TIMING: Record<MotionLevel, { intro: number; enter: number; exit: number; swap: number }> = {
   full: { intro: 2.1, enter: 1.05, exit: 0.5, swap: 560 },
@@ -211,7 +211,7 @@ function Slot({
     if (box.isEmpty()) return
     box.getSize(size)
     if (size.lengthSq() === 0) return
-    onMeasure(id, { radius: size.length() / 2, bottom: -size.y / 2 })
+    onMeasure(id, { radius: size.length() / 2, bottom: -size.y / 2, bounds: box.clone() })
     measured.current = true
   })
 
@@ -242,6 +242,31 @@ function CameraRig({
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const rig = useRef({ fitted: null as string | null, fitDist: 5, dist: 5, dir: null as THREE.Vector3 | null, animating: true, shadowY: -1.45, seen: 0 })
   const offset = useMemo(() => new THREE.Vector3(), [])
+  const surfaceRay = useMemo(() => new THREE.Ray(), [])
+  const surfaceHit = useMemo(() => new THREE.Vector3(), [])
+  const zoomDirection = useMemo(() => new THREE.Vector3(), [])
+
+  // Stay in front of the model's surface while still allowing extremely close zoom.
+  // An inexpensive bounding-box ray intersection avoids per-frame raycasts across millions of triangles.
+  const keepCameraOutside = () => {
+    const m = displayed ? measures.current[displayed] : null
+    const c = controls.current
+    if (!m || !c) return
+    zoomDirection.copy(camera.position).sub(c.target)
+    const distance = zoomDirection.length()
+    if (distance < 0.0001) return
+    zoomDirection.multiplyScalar(1 / distance)
+    const rayLength = Math.max(distance + m.radius * 3, m.radius * 8, 10)
+    surfaceRay.origin.copy(c.target).addScaledVector(zoomDirection, rayLength)
+    surfaceRay.direction.copy(zoomDirection).negate()
+    const hit = m.bounds.intersectRay(surfaceRay, surfaceHit)
+    if (!hit) return
+    const safeDistance = hit.distanceTo(c.target) + Math.max(m.radius * 0.012, 0.015)
+    if (safeDistance > distance && safeDistance < rayLength) {
+      camera.position.copy(c.target).addScaledVector(zoomDirection, safeDistance)
+      camera.updateMatrixWorld()
+    }
+  }
 
   useImperativeHandle(handleRef, () => ({
     reset() {
@@ -284,9 +309,8 @@ function CameraRig({
         r.animating = true
         r.fitted = displayed
         r.shadowY = m.bottom - 0.08
-        // Never let the camera cross the visible model's bounding sphere.
-        // Keep a close-up range that reveals details without clipping the character.
-        c.minDistance = Math.max(m.radius * 2.15, 0.5)
+        // Allow near-macro zoom; the surface guard below prevents passing through the model.
+        c.minDistance = Math.max(m.radius * 0.012, 0.02)
         c.maxDistance = Math.max(r.fitDist * 2.2, c.minDistance * 1.25)
       }
     }
@@ -294,6 +318,9 @@ function CameraRig({
     const lambda = level === 'none' ? 24 : 3
     if (shadow.current) shadow.current.position.y = THREE.MathUtils.damp(shadow.current.position.y, r.shadowY, lambda, dt)
 
+    // OrbitControls updates the camera independently when using the mouse wheel.
+    // Guard that path even when no framing animation is running.
+    keepCameraOutside()
     if (!r.animating) return
     offset.copy(camera.position).sub(c.target)
     const currentDist = offset.length()
@@ -302,6 +329,7 @@ function CameraRig({
     const nextDist = THREE.MathUtils.damp(currentDist, r.dist, lambda, dt)
     c.target.lerp(ORIGIN, 1 - Math.exp(-lambda * dt))
     camera.position.copy(c.target).addScaledVector(offset, nextDist)
+    keepCameraOutside()
     c.update()
     if (Math.abs(nextDist - r.dist) < 0.003 && (!r.dir || offset.distanceTo(r.dir) < 0.003)) {
       r.animating = false
@@ -360,7 +388,7 @@ export default function ModelStage({
       shadows={!isHeavyGlb}
       dpr={Math.min(dpr, level === 'full' ? 1.5 : 1.15)}
       frameloop={paused ? 'never' : 'always'}
-      camera={{ position: [0, 1.1, 11], fov: 36 }}
+      camera={{ position: [0, 1.1, 11], fov: 36, near: 0.01, far: 2000 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       onCreated={onReady}
     >
@@ -424,7 +452,7 @@ export default function ModelStage({
         touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
         enableZoom={zoomEnabled}
         zoomSpeed={0.45}
-        zoomToCursor={false}
+        zoomToCursor
         rotateSpeed={0.7}
         autoRotate={autoRotate && displayed !== null}
         autoRotateSpeed={0.6}
