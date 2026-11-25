@@ -45,8 +45,8 @@ function GalleryItem({ item, index, onOpen }: { item: Illustration; index: numbe
           >
             {/* Give the original artwork breathing room so hover zoom never crops it. */}
             <motion.div
-              className="absolute inset-[4%]"
-              variants={{ rest: { scale: 1 }, hover: { scale: 1.045 } }}
+              className="absolute inset-[5%]"
+              variants={{ rest: { scale: 1 }, hover: { scale: 1.10 } }}
               transition={{ duration: reducedMotion ? 0 : 0.7, ease: [0.22, 1, 0.36, 1] }}
             >
               <Image
