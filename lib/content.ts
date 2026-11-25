@@ -180,6 +180,15 @@ export const videos: VideoProject[] = [
 
 export const models: ModelProject[] = [
   {
+    id: 'ivan-prince',
+    title: 'Iván Príncipe',
+    description: 'Modelo tridimensional original de Iván, protagonista de los relatos maravillosos eslavos. Gira la figura y explora sus detalles desde todos los ángulos.',
+    material: 'Modelo 3D · GLB',
+    year: 2026,
+    model: 'ornament',
+    modelUrl: '/models/IVAN_PRINCE.glb',
+  },
+  {
     id: 'matryoshka',
     title: 'Matrioska ornamental',
     description: 'Una muñeca tallada digitalmente que contiene, como los relatos, otras historias dentro de sí.',
