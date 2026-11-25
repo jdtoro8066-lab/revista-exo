@@ -30,6 +30,27 @@ declare global {
 }
 
 
+
+/**
+ * The PDF contains two very different physical formats: portrait covers and
+ * landscape double-page spreads. Render both within the same fixed book
+ * footprint so neither the paper nor the book is stretched when turning.
+ */
+function pageArtworkStyle(src: string, page: number, total: number): {
+  backgroundImage: string
+  backgroundSize: string
+  backgroundPosition: string
+  backgroundRepeat: 'no-repeat'
+} {
+  const cover = page === 1 || page === total
+  return {
+    backgroundImage: `url("${src}")`,
+    backgroundSize: cover ? 'auto 100%' : '100% 100%',
+    backgroundPosition: page === 1 ? 'right center' : page === total ? 'left center' : 'center',
+    backgroundRepeat: 'no-repeat',
+  }
+}
+
 type PageTurn = { from: number; to: number; direction: number; previous: string; next: string; nextAspect: number; previousAspect: number }
 
 /**
@@ -38,7 +59,7 @@ type PageTurn = { from: number; to: number; direction: number; previous: string;
  * underside and moving cast shadow track the fold instead of rotating a rigid
  * rectangular panel. All pixels still come from the original PDF pages.
  */
-function CurlingSheet({ turn, progress }: { turn: PageTurn; progress: MotionValue<number> }) {
+function CurlingSheet({ turn, progress, totalPages }: { turn: PageTurn; progress: MotionValue<number>; totalPages: number }) {
   const forward = turn.direction > 0
   const mirror = (x: number) => forward ? x : 1 - x
   const clamp = (x: number) => Math.max(0, Math.min(1, x))
@@ -80,7 +101,7 @@ function CurlingSheet({ turn, progress }: { turn: PageTurn; progress: MotionValu
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
-        style={{ backgroundImage: `url("${turn.next}")`, backgroundSize: Math.abs(turn.nextAspect - turn.previousAspect) > 0.1 ? 'contain' : '100% 100%', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}
+        style={pageArtworkStyle(turn.next, turn.to, totalPages)}
       />
       <motion.div
         aria-hidden="true"
@@ -99,8 +120,7 @@ function CurlingSheet({ turn, progress }: { turn: PageTurn; progress: MotionValu
         className="pointer-events-none absolute inset-0"
         style={{
           clipPath: frontClip,
-          backgroundImage: `url("${turn.previous}")`,
-          backgroundSize: '100% 100%',
+          ...pageArtworkStyle(turn.previous, turn.from, totalPages),
           filter: 'drop-shadow(2px 1px 4px rgba(0,0,0,0.2))',
         }}
       />
@@ -110,7 +130,9 @@ function CurlingSheet({ turn, progress }: { turn: PageTurn; progress: MotionValu
         style={{
           clipPath: backClip,
           backgroundImage: `linear-gradient(${forward ? '102deg' : '258deg'}, rgba(30,28,24,0.32), rgba(247,244,228,0.88) 34%, rgba(255,255,250,0.97) 52%, rgba(95,83,69,0.26) 92%), url("${turn.previous}")`,
-          backgroundSize: '100% 100%',
+          backgroundSize: turn.from === 1 || turn.from === totalPages ? '100% 100%, auto 100%' : '100% 100%, 100% 100%',
+          backgroundPosition: turn.from === 1 ? 'center, right center' : turn.from === totalPages ? 'center, left center' : 'center',
+          backgroundRepeat: 'no-repeat',
           boxShadow: 'inset 0 0 12px rgba(38,32,23,0.22)',
         }}
       />
@@ -144,6 +166,8 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
   const pageCache = useRef(new Map<number, { src: string; aspect: number }>())
   const [image, setImage] = useState<string | null>(null)
   const [pageAspect, setPageAspect] = useState(612 / 792)
+  // This is the book's immutable landscape footprint, not the active sheet size.
+  const [bookAspect, setBookAspect] = useState(1.55)
   const [fullscreen, setFullscreen] = useState(false)
   const [zoom, setZoom] = useState(false)
   const frameRef = useRef<HTMLDivElement>(null)
@@ -173,7 +197,12 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
         if (!pdfjs) throw new Error('PDF renderer unavailable')
         pdfjs.GlobalWorkerOptions.workerSrc = WORKER_URL
         const pdf = await pdfjs.getDocument(PDF_URL).promise
-        if (!cancelled) setDocument(pdf)
+        const spread = await pdf.getPage(Math.min(2, pdf.numPages))
+        const spreadSize = spread.getViewport({ scale: 1 })
+        if (!cancelled) {
+          setBookAspect(spreadSize.width / spreadSize.height)
+          setDocument(pdf)
+        }
       } catch {
         if (!cancelled) setUnavailable(true)
       }
@@ -359,19 +388,16 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
                   onPointerMove={onPagePointerMove}
                   onPointerUp={(event) => releasePage(event)}
                   onPointerCancel={(event) => releasePage(event, true)}
-                  style={{ aspectRatio: pageAspect, transformStyle: 'preserve-3d' }}
+                  style={{ aspectRatio: bookAspect, transformStyle: 'preserve-3d' }}
                 >
                   <div
                     className="absolute inset-0"
-                    style={{
-                      backgroundImage: `url("${image}")`,
-                      backgroundSize: '100% 100%',
-                    }}
+                    style={pageArtworkStyle(image, pageNumber, document?.numPages ?? 25)}
                     role="img"
                     aria-label={pageNumber === 1 && !turn ? 'Portada de EXO' : `Pliego ${turn?.to ?? pageNumber} de la revista EXO`}
                   />
                   {turn ? (
-                    <CurlingSheet key={`${turn.from}-${turn.to}`} turn={turn} progress={curlProgress} />
+                    <CurlingSheet key={`${turn.from}-${turn.to}`} turn={turn} progress={curlProgress} totalPages={document?.numPages ?? 25} />
                   ) : null}
                   <span
                     aria-hidden="true"
