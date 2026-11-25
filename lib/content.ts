@@ -46,7 +46,7 @@ export type ModelProject = {
   description: string
   material: string
   year: number
-  model: 'matryoshka' | 'ornament' | 'firebird-egg'
+  model: 'matryoshka' | 'ornament' | 'firebird-egg' | 'ivan-prince'
   modelUrl?: string
 }
 
@@ -179,6 +179,15 @@ export const videos: VideoProject[] = [
 ]
 
 export const models: ModelProject[] = [
+  {
+    id: 'ivan-prince',
+    title: 'Iván Príncipe',
+    description: 'Modelo tridimensional original del príncipe Iván. Explora la escultura desde todos sus ángulos mediante el visor interactivo.',
+    material: 'Escultura digital · GLB',
+    year: 2026,
+    model: 'ivan-prince',
+    modelUrl: '/models/IVAN_PRINCE.glb',
+  },
   {
     id: 'matryoshka',
     title: 'Matrioska ornamental',
