@@ -5,7 +5,7 @@ import { useRef, useState, type PointerEvent } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ChevronLeft, ChevronRight, Eye, Puzzle, RotateCcw, Sparkles, X } from 'lucide-react'
 import type { Illustration } from '@/lib/content'
-import { IvanCinematicArt } from './ivan-cinematic-art'
+import { FolkloreCinematicArt, characterBackground } from './folklore-cinematic-art'
 
 const GRID = 3
 const COUNT = GRID * GRID
@@ -365,23 +365,14 @@ export function IllustrationExperience({
             transition={{ duration: reduced ? 0 : 0.6 }}
             className="relative h-[55vh] w-full max-w-4xl sm:h-[65vh] lg:h-[80vh]"
           >
-            {illustration.id === 'portada-exo' ? (
-              <IvanCinematicArt
-                src={illustration.src}
-                alt={'Ilustración completa de ' + title}
-                sizes="(min-width: 1024px) 70vw, 100vw"
-                expanded
-              />
-            ) : (
-              <Image
-                src={illustration.src}
-                alt={'Ilustración completa de ' + title}
-                fill
-                sizes="(min-width: 1024px) 70vw, 100vw"
-                className="object-contain"
-                priority
-              />
-            )}
+            <div className="absolute inset-0" style={{ backgroundColor: characterBackground(illustration.id) }} />
+            <FolkloreCinematicArt
+              id={illustration.id}
+              src={illustration.src}
+              alt={'Ilustración completa de ' + title}
+              sizes="(min-width: 1024px) 70vw, 100vw"
+              expanded
+            />
           </motion.div>
         ) : (
           <PuzzleBoard key={illustration.id} illustration={illustration} onView={() => setMode('view')} />
