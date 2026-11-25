@@ -253,6 +253,8 @@ function CameraRig({
       const c = controls.current
       if (!c) return
       const current = camera.position.distanceTo(c.target)
+      // The zoom controls always approach the center of the selected character.
+      // Otherwise a previous right-click pan can send the camera into empty space.
       rig.current.dist = THREE.MathUtils.clamp(current * factor, c.minDistance, c.maxDistance)
       rig.current.dir = null
       rig.current.animating = true
@@ -282,8 +284,10 @@ function CameraRig({
         r.animating = true
         r.fitted = displayed
         r.shadowY = m.bottom - 0.08
-        c.minDistance = m.radius * 1.3
-        c.maxDistance = r.fitDist * 2.2
+        // Never let the camera cross the visible model's bounding sphere.
+        // Keep a close-up range that reveals details without clipping the character.
+        c.minDistance = Math.max(m.radius * 2.15, 0.5)
+        c.maxDistance = Math.max(r.fitDist * 2.2, c.minDistance * 1.25)
       }
     }
 
@@ -419,7 +423,8 @@ export default function ModelStage({
         mouseButtons={{ LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }}
         touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
         enableZoom={zoomEnabled}
-        zoomSpeed={0.6}
+        zoomSpeed={0.45}
+        zoomToCursor={false}
         rotateSpeed={0.7}
         autoRotate={autoRotate && displayed !== null}
         autoRotateSpeed={0.6}
