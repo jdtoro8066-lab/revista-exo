@@ -3,9 +3,10 @@
 import Image from 'next/image'
 import { useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { ChevronLeft, ChevronRight, Expand, RotateCcw, Sparkles, X } from 'lucide-react'
+import { Expand, RotateCcw, Sparkles } from 'lucide-react'
 import type { Illustration } from '@/lib/content'
 import { useDialogKeys } from '@/lib/hooks'
+import { IllustrationExperience } from './illustration-puzzle'
 import { SectionHeading } from './ornaments'
 
 type CardStory = {
@@ -74,6 +75,9 @@ const swatches = [
 // A small, transparent tile extracted from the texture supplied by the
 // illustrator (TEXTURA.pdf). Its color is controlled exclusively by this section.
 const TEXTURE = '/textures/exo-folklore.png'
+// Alternating story-colored shutters reveal the original artworks as an animated mosaic.
+const MOSAIC_COLORS = ['#B50755', '#F25D07', '#FBB728', '#F6ECD3', '#2D9EC8', '#1770AC', '#03738C']
+
 const SPARKS = [
   { left: '8%', top: '18%', dx: -34, dy: -42, delay: 0.02 },
   { left: '86%', top: '11%', dx: 35, dy: -28, delay: 0.12 },
@@ -171,6 +175,33 @@ function MagicCard({
             </button>
           </div>
 
+          {/* Motion-graphic mosaic: colored tiles sweep aside one after another to reveal the card. */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 grid grid-cols-3 grid-rows-4 overflow-hidden">
+            {Array.from({ length: 12 }, (_, tile) => (
+              <motion.span
+                key={tile}
+                className="relative overflow-hidden"
+                style={{
+                  backgroundColor: MOSAIC_COLORS[(tile + index * 2) % MOSAIC_COLORS.length],
+                  transformOrigin: tile % 2 ? 'bottom' : 'top',
+                }}
+                initial={reduced ? false : { scaleY: 1, opacity: 1 }}
+                whileInView={{ scaleY: 0, opacity: 0 }}
+                viewport={{ once: true, amount: 0.15 }}
+                transition={{
+                  duration: reduced ? 0 : 0.6,
+                  delay: reduced ? 0 : 0.25 + ((tile * 5 + index * 3) % 12) * 0.067,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+              >
+                <span
+                  className="absolute inset-0 opacity-20"
+                  style={{ backgroundImage: 'url(' + TEXTURE + ')', backgroundSize: '180px 203px' }}
+                />
+              </motion.span>
+            ))}
+          </div>
+
           {/* The back is a legible folklore story card. */}
           <div
             className="absolute inset-0 overflow-hidden border border-[#FBB728]/75 bg-[#092D49] text-[#F6ECD3] shadow-[0_22px_45px_rgba(0,0,0,0.35)]"
@@ -210,7 +241,7 @@ function MagicCard({
                   className="flex flex-1 items-center justify-center gap-1 border border-[#FBB728]/55 px-2 py-2 font-display text-[0.61rem] uppercase tracking-wider transition-colors hover:bg-[#FBB728]/15 focus-visible:outline-2 focus-visible:outline-[#FBB728]"
                 >
                   <Expand className="size-3.5" aria-hidden="true" />
-                  Ampliar
+                  Ampliar / jugar
                 </button>
               </div>
             </div>
@@ -271,7 +302,7 @@ export function IllustrationsGallery({ items }: { items: Illustration[] }) {
           <SectionHeading
             eyebrow="Galería encantada"
             title="Ilustraciones"
-            description="Seis cartas de cuentos eslavos. Toca una ilustración para cambiar el color de la sala y revelar, con un giro mágico, la historia que guarda."
+            description="Descubre seis cartas de cuentos eslavos, sus relatos y un mosaico de colores en movimiento. Amplía cada ilustración y resuelve su rompecabezas para recibir un mensaje mágico."
           />
         </div>
 
@@ -333,41 +364,13 @@ export function IllustrationsGallery({ items }: { items: Illustration[] }) {
 
       <AnimatePresence>
         {current && (
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-label={'Ilustración ampliada: ' + current.title}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[60] flex flex-col bg-exo-deep/98 backdrop-blur lg:flex-row"
-          >
-            <div className="relative flex flex-1 items-center justify-center p-4 pt-16 md:p-10">
-              <Image src={current.src} alt={current.title} fill sizes="(min-width: 1024px) 72vw, 100vw" className="object-contain p-6" priority />
-            </div>
-            <aside className="flex w-full flex-col justify-center gap-5 border-t border-exo-cream/10 p-6 text-exo-cream lg:w-[23rem] lg:border-l lg:border-t-0 lg:p-10">
-              <p className="font-display text-xs uppercase tracking-[0.25em] text-exo-red">Colección de relatos eslavos</p>
-              <h3 className="font-display text-3xl font-semibold uppercase">{stories[current.id]?.heading ?? current.title}</h3>
-              <p className="leading-relaxed text-exo-cream/75">{stories[current.id]?.story ?? current.description}</p>
-              <div className="flex gap-2">
-                <button type="button" onClick={() => step(-1)} className="flex size-11 items-center justify-center border border-exo-cream/30 hover:bg-exo-red" aria-label="Anterior">
-                  <ChevronLeft className="size-5" />
-                </button>
-                <button type="button" onClick={() => step(1)} className="flex size-11 items-center justify-center border border-exo-cream/30 hover:bg-exo-red" aria-label="Siguiente">
-                  <ChevronRight className="size-5" />
-                </button>
-              </div>
-            </aside>
-            <button
-              type="button"
-              autoFocus
-              onClick={() => setOpenIndex(null)}
-              className="absolute right-4 top-4 flex size-11 items-center justify-center border border-exo-cream/30 text-exo-cream hover:bg-exo-red"
-              aria-label="Cerrar ilustración ampliada"
-            >
-              <X className="size-5" />
-            </button>
-          </motion.div>
+          <IllustrationExperience
+            key={current.id}
+            illustration={current}
+            onClose={() => setOpenIndex(null)}
+            onPrevious={() => step(-1)}
+            onNext={() => step(1)}
+          />
         )}
       </AnimatePresence>
     </section>
