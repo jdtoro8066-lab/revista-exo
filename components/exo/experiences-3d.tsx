@@ -137,7 +137,7 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
 
   const [activeKey, setActiveKey] = useState(items[0].id)
   const [uploaded, setUploaded] = useState<Uploaded | null>(null)
-  const [autoRotate, setAutoRotate] = useState(true)
+  const [autoRotate, setAutoRotate] = useState(false)
   const [interacted, setInteracted] = useState(false)
   const [engaged, setEngaged] = useState(false)
   const [wheelHint, setWheelHint] = useState(false)
