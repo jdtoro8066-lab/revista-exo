@@ -1,13 +1,12 @@
 'use client'
 
-import Image from 'next/image'
 import { useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { Expand, RotateCcw, Sparkles } from 'lucide-react'
 import type { Illustration } from '@/lib/content'
 import { useDialogKeys } from '@/lib/hooks'
 import { IllustrationExperience } from './illustration-puzzle'
-import { IvanCinematicArt } from './ivan-cinematic-art'
+import { FolkloreCinematicArt } from './folklore-cinematic-art'
 import { SectionHeading } from './ornaments'
 
 type CardStory = {
@@ -216,11 +215,7 @@ function MagicCard({
                 whileHover={reduced ? undefined : { scale: 1.035, y: -4 }}
                 transition={{ duration: 0.5 }}
               >
-                {item.id === 'portada-exo' ? (
-                  <IvanCinematicArt src={item.src} sizes="(min-width: 768px) 33vw, 100vw" />
-                ) : (
-                  <Image src={item.src} alt="" fill sizes="(min-width: 768px) 33vw, 100vw" className="object-contain" />
-                )}
+                <FolkloreCinematicArt id={item.id} src={item.src} sizes="(min-width: 768px) 33vw, 100vw" />
               </motion.span>
               <span className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center bg-gradient-to-t from-[#062D4B]/90 via-[#062D4B]/55 to-transparent px-3 pb-5 pt-16 text-center">
                 <span className="mb-1 font-display text-[0.6rem] uppercase tracking-[0.32em] text-[#FBB728]">Carta {String(index + 1).padStart(2, '0')}</span>
