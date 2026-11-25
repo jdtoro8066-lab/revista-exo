@@ -98,11 +98,15 @@ function CurlingSheet({ turn, progress, totalPages }: { turn: PageTurn; progress
 
   return (
     <>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={pageArtworkStyle(turn.next, turn.to, totalPages)}
-      />
+      {/* The first spread must not appear while the reader is still holding the cover.
+          Keep the empty left half visible until the cover turn is fully committed. */}
+      {turn.from !== 1 && turn.to !== 1 ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={pageArtworkStyle(turn.next, turn.to, totalPages)}
+        />
+      ) : null}
       <motion.div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
@@ -392,7 +396,7 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
                 >
                   <div
                     className="absolute inset-0"
-                    style={pageArtworkStyle(image, pageNumber, document?.numPages ?? 25)}
+                    style={turn ? { backgroundImage: 'none' } : pageArtworkStyle(image, pageNumber, document?.numPages ?? 25)}
                     role="img"
                     aria-label={pageNumber === 1 && !turn ? 'Portada de EXO' : `Pliego ${turn?.to ?? pageNumber} de la revista EXO`}
                   />
