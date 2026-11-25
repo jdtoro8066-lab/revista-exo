@@ -163,7 +163,7 @@ function MagicCard({
                   backgroundImage: 'url(' + TEXTURE + ')',
                   backgroundRepeat: 'repeat',
                   backgroundSize: '160px 180px',
-                  opacity: 0.32,
+                  opacity: 0.22,
                 }}
               />
               <span aria-hidden="true" className="pointer-events-none absolute inset-[10px] z-20 border border-[#F6ECD3]/45" />
@@ -201,7 +201,7 @@ function MagicCard({
             }}
           >
             <div aria-hidden="true" className="pointer-events-none absolute inset-[9px] border border-[#FBB728]/40" />
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.18]" style={{ backgroundImage: 'url(' + TEXTURE + ')', backgroundSize: '160px 180px', backgroundRepeat: 'repeat' }} />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.12]" style={{ backgroundImage: 'url(' + TEXTURE + ')', backgroundSize: '160px 180px', backgroundRepeat: 'repeat' }} />
             <div className="relative flex h-full flex-col items-center px-5 pb-5 pt-6 text-center sm:px-6 sm:pt-8">
               <Sparkles className="mb-3 size-6 shrink-0 text-[#FBB728]" aria-hidden="true" />
               <p className="font-display text-[0.57rem] uppercase tracking-[0.24em] text-[#FBB728]">Cuentos de la tradición eslava</p>
