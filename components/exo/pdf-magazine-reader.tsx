@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
-import { animate, motion, useMotionValue, useTransform } from 'motion/react'
+import { animate, motion, useMotionValue, useTransform, type MotionValue } from 'motion/react'
 import { ChevronLeft, ChevronRight, Download, Maximize2, Minimize2, ZoomIn, ZoomOut } from 'lucide-react'
 import type { MagazineIssue } from '@/lib/content'
 import { MagazineReader } from './magazine-reader'
@@ -38,8 +38,7 @@ type PageTurn = { from: number; to: number; direction: number; previous: string;
  * underside and moving cast shadow track the fold instead of rotating a rigid
  * rectangular panel. All pixels still come from the original PDF pages.
  */
-function CurlingSheet({ turn, onComplete }: { turn: PageTurn; onComplete: () => void }) {
-  const progress = useMotionValue(0)
+function CurlingSheet({ turn, progress }: { turn: PageTurn; progress: MotionValue<number> }) {
   const forward = turn.direction > 0
   const mirror = (x: number) => forward ? x : 1 - x
   const clamp = (x: number) => Math.max(0, Math.min(1, x))
@@ -75,15 +74,6 @@ function CurlingSheet({ turn, onComplete }: { turn: PageTurn; onComplete: () => 
   const shadowClip = useTransform(progress, (p) => pathFor(p, 'shadow'))
   const foldShine = useTransform(progress, [0, 0.23, 0.52, 0.78, 1], [0, 0.42, 0.8, 0.38, 0])
   const castShadow = useTransform(progress, [0, 0.45, 0.85, 1], [0, 0.65, 0.38, 0])
-
-  useEffect(() => {
-    const controls = animate(progress, 1, {
-      duration: 1.35,
-      ease: [0.35, 0, 0.18, 1],
-      onComplete,
-    })
-    return () => controls.stop()
-  }, [onComplete, progress])
 
   return (
     <>
@@ -157,7 +147,10 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
   const [fullscreen, setFullscreen] = useState(false)
   const [zoom, setZoom] = useState(false)
   const frameRef = useRef<HTMLDivElement>(null)
-  const pointerStartX = useRef<number | null>(null)
+  const curlProgress = useMotionValue(0)
+  const turnRef = useRef<PageTurn | null>(null)
+  const animationRef = useRef<{ stop: () => void } | null>(null)
+  const gestureRef = useRef<{ id: number; startX: number; width: number; direction: number; progress: number; released: boolean } | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -229,20 +222,53 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
     busyRef.current = true
     try {
       const next = await renderPage(document, to)
-      setTurn({ from: pageNumber, to, direction: delta, previous: image, next: next.src, nextAspect: next.aspect, previousAspect: pageAspect })
+      curlProgress.set(0)
+      const nextTurn = { from: pageNumber, to, direction: delta, previous: image, next: next.src, nextAspect: next.aspect, previousAspect: pageAspect }
+      turnRef.current = nextTurn
+      setTurn(nextTurn)
     } catch {
       busyRef.current = false
     }
-  }, [document, image, pageNumber, pageAspect, renderPage])
+  }, [document, image, pageNumber, pageAspect, renderPage, curlProgress])
 
-  const completeTurn = useCallback(() => {
-    if (!turn) return
-    setPageNumber(turn.to)
-    setImage(turn.next)
-    setPageAspect(turn.nextAspect)
+  const settleTurn = useCallback((finish: boolean) => {
+    const active = turnRef.current
+    animationRef.current?.stop()
+    animationRef.current = null
+    if (active && finish) {
+      setPageNumber(active.to)
+      setImage(active.next)
+      setPageAspect(active.nextAspect)
+    }
+    turnRef.current = null
     setTurn(null)
+    curlProgress.set(0)
     busyRef.current = false
-  }, [turn])
+  }, [curlProgress])
+
+  const animateRelease = useCallback((finish: boolean) => {
+    animationRef.current?.stop()
+    const distance = Math.abs(Number(finish) - curlProgress.get())
+    animationRef.current = animate(curlProgress, finish ? 1 : 0, {
+      duration: Math.max(0.18, Math.min(0.68, distance * 0.72)),
+      ease: [0.23, 0.8, 0.28, 1],
+      onComplete: () => settleTurn(finish),
+    })
+  }, [curlProgress, settleTurn])
+
+  const goAutomatically = useCallback(async (delta: number) => {
+    if (gestureRef.current) return
+    await go(delta)
+    if (turnRef.current) animateRelease(true)
+  }, [go, animateRelease])
+
+  // Pre-render neighbouring pliegos so a grabbed corner can track the cursor
+  // without waiting for a PDF render on most interactions.
+  useEffect(() => {
+    if (!document || !image) return
+    if (pageNumber > 1) void renderPage(document, pageNumber - 1).catch(() => {})
+    if (pageNumber < document.numPages) void renderPage(document, pageNumber + 1).catch(() => {})
+  }, [document, image, pageNumber, renderPage])
 
   useEffect(() => {
     const onFullscreenChange = () => setFullscreen(window.document.fullscreenElement === frameRef.current)
@@ -253,24 +279,60 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!fullscreen) return
-      if (event.key === 'ArrowRight') void go(1)
-      if (event.key === 'ArrowLeft') void go(-1)
+      if (event.key === 'ArrowRight') void goAutomatically(1)
+      if (event.key === 'ArrowLeft') void goAutomatically(-1)
       if (event.key === 'Escape') setZoom(false)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [fullscreen, go])
+  }, [fullscreen, goAutomatically])
 
   // Preserve the currently published magazine while the original PDF has not been uploaded.
   if (unavailable) return <MagazineReader issue={issue} />
 
-  const onPagePointerUp = (event: PointerEvent<HTMLDivElement>) => {
-    const start = pointerStartX.current
-    pointerStartX.current = null
-    if (start === null) return
-    const distance = event.clientX - start
-    if (distance < -65) void go(1)
-    else if (distance > 65) void go(-1)
+  const onPagePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || !document || !image || busyRef.current || gestureRef.current) return
+    const rect = event.currentTarget.getBoundingClientRect()
+    const x = event.clientX - rect.left
+    const relativeX = x / rect.width
+    // Only outer 30% edges act as grab handles; the book itself never drags.
+    const direction = relativeX >= 0.70 ? 1 : relativeX <= 0.30 ? -1 : 0
+    if (!direction || pageNumber + direction < 1 || pageNumber + direction > document.numPages) return
+    gestureRef.current = { id: event.pointerId, startX: event.clientX, width: rect.width, direction, progress: 0, released: false }
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const gesture = gestureRef.current
+    void go(direction).then(() => {
+      if (!turnRef.current) return
+      if (gesture.released) {
+        animateRelease(gesture.progress >= 0.43)
+      } else {
+        curlProgress.set(gesture.progress)
+      }
+    })
+  }
+
+  const onPagePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const gesture = gestureRef.current
+    if (!gesture || gesture.id !== event.pointerId || gesture.released) return
+    const travel = (gesture.startX - event.clientX) * gesture.direction
+    // A little resistance makes the paper respond organically, but it follows
+    // the pointer immediately and can be pulled back before being released.
+    const distance = Math.max(0, travel / Math.max(1, gesture.width * 0.72))
+    gesture.progress = Math.min(0.985, distance)
+    if (turnRef.current) curlProgress.set(gesture.progress)
+  }
+
+  const releasePage = (event: PointerEvent<HTMLDivElement>, cancelled = false) => {
+    const gesture = gestureRef.current
+    if (!gesture || gesture.id !== event.pointerId) return
+    gesture.released = true
+    gestureRef.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    const finish = !cancelled && gesture.progress >= 0.43
+    if (turnRef.current) animateRelease(finish)
+    // When PDF loading is still pending, the onPointerDown promise handles release.
   }
 
   return (
@@ -281,21 +343,22 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
           <SectionHeading
             eyebrow={`${issue.number} — ${issue.country}`}
             title="La revista"
-            description="Lee la edición completa de EXO. Pasa las hojas deslizando, con las flechas o desde el modo pantalla completa."
+            description="Sujeta una esquina de la hoja y arrástrala: controla el doblez mientras mantienes presionado. Suelta para pasarla o devolverla a su lugar."
           />
         </div>
         <div ref={frameRef} className="mt-14 overflow-hidden border border-exo-cream/15 bg-exo-deep p-3 sm:p-6 [&:fullscreen]:flex [&:fullscreen]:flex-col [&:fullscreen]:justify-center">
           <div className={cn('relative flex min-h-[340px] items-center justify-center overflow-auto', fullscreen ? 'flex-1' : 'h-[min(75vh,720px)]')}>
             <div
-              className="relative flex h-full w-full cursor-default items-center justify-center touch-pan-y"
-              onPointerDown={(event) => { pointerStartX.current = event.clientX }}
-              onPointerUp={onPagePointerUp}
-              onPointerCancel={() => { pointerStartX.current = null }}
+              className="relative flex h-full w-full items-center justify-center"
               style={{ perspective: 1800 }}
             >
               {image ? (
                 <div
-                  className={cn('relative h-full max-w-full select-none shadow-2xl', zoom && 'scale-125')}
+                  className={cn('relative h-full max-w-full cursor-grab touch-pan-y select-none shadow-2xl active:cursor-grabbing', zoom && 'scale-125')}
+                  onPointerDown={onPagePointerDown}
+                  onPointerMove={onPagePointerMove}
+                  onPointerUp={(event) => releasePage(event)}
+                  onPointerCancel={(event) => releasePage(event, true)}
                   style={{ aspectRatio: pageAspect, transformStyle: 'preserve-3d' }}
                 >
                   <div
@@ -308,7 +371,7 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
                     aria-label={pageNumber === 1 && !turn ? 'Portada de EXO' : `Pliego ${turn?.to ?? pageNumber} de la revista EXO`}
                   />
                   {turn ? (
-                    <CurlingSheet key={`${turn.from}-${turn.to}`} turn={turn} onComplete={completeTurn} />
+                    <CurlingSheet key={`${turn.from}-${turn.to}`} turn={turn} progress={curlProgress} />
                   ) : null}
                   <span
                     aria-hidden="true"
@@ -328,9 +391,9 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-exo-cream">
             <div className="flex items-center gap-3">
-              <button type="button" aria-label="Página anterior" disabled={pageNumber === 1 || !document} onClick={() => void go(-1)} className="border border-exo-cream/30 p-3 disabled:opacity-30"><ChevronLeft className="size-5" /></button>
+              <button type="button" aria-label="Página anterior" disabled={pageNumber === 1 || !document} onClick={() => void goAutomatically(-1)} className="border border-exo-cream/30 p-3 disabled:opacity-30"><ChevronLeft className="size-5" /></button>
               <span aria-live="polite" className="font-display text-xs uppercase tracking-widest">Pliego {pageNumber} / {document?.numPages ?? 25}</span>
-              <button type="button" aria-label="Página siguiente" disabled={!document || pageNumber === document.numPages} onClick={() => void go(1)} className="border border-exo-cream/30 p-3 disabled:opacity-30"><ChevronRight className="size-5" /></button>
+              <button type="button" aria-label="Página siguiente" disabled={!document || pageNumber === document.numPages} onClick={() => void goAutomatically(1)} className="border border-exo-cream/30 p-3 disabled:opacity-30"><ChevronRight className="size-5" /></button>
             </div>
             <div className="flex items-center gap-2">
               <button type="button" aria-label={zoom ? 'Reducir' : 'Ampliar'} onClick={() => setZoom((value) => !value)} className="border border-exo-cream/30 p-3">{zoom ? <ZoomOut className="size-5" /> : <ZoomIn className="size-5" />}</button>
@@ -338,7 +401,7 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
               <a href={PDF_URL} download="Revista EXO.pdf" className="inline-flex items-center gap-2 border border-exo-cream/30 p-3 font-display text-xs uppercase tracking-wider"><Download className="size-5" /><span className="hidden sm:inline">Descargar PDF</span></a>
             </div>
           </div>
-          <p className="mt-3 text-center text-xs text-exo-cream/50">Portada y contraportada individuales · El interior conserva los pliegos originales del PDF.</p>
+          <p className="mt-3 text-center text-xs text-exo-cream/50">Arrastra desde la esquina derecha para avanzar o desde la izquierda para retroceder. Suelta para pasar o devolver la hoja.</p>
         </div>
       </div>
     </section>
