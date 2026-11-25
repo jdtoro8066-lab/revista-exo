@@ -46,7 +46,7 @@ export type ModelProject = {
   description: string
   material: string
   year: number
-  model: 'matryoshka' | 'ornament' | 'firebird-egg' | 'ivan-prince'
+  model: 'matryoshka' | 'ornament' | 'firebird-egg' | 'ivan-prince' | 'koschei' | 'vasilisa'
   modelUrl?: string
 }
 
@@ -179,6 +179,24 @@ export const videos: VideoProject[] = [
 ]
 
 export const models: ModelProject[] = [
+  {
+    id: 'koschei-inmortal',
+    title: 'Koschéi el Inmortal',
+    description: 'Representación tridimensional del personaje del folclore eslavo. Explora la obra desde distintos ángulos y descubre sus detalles.',
+    material: 'Modelo 3D · GLB',
+    year: 2026,
+    model: 'koschei',
+    modelUrl: '/models/goshei_inmortal_v1.glb',
+  },
+  {
+    id: 'vasilisa-3d',
+    title: 'Vasilisa',
+    description: 'Interpretación tridimensional de Vasilisa, protagonista del relato de búsqueda y transformación. Gira y acerca el modelo para observarlo.',
+    material: 'Modelo 3D · GLB',
+    year: 2026,
+    model: 'vasilisa',
+    modelUrl: '/models/vasilisa.glb',
+  },
   {
     id: 'ivan-prince',
     title: 'Iván Príncipe',
