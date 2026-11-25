@@ -180,32 +180,42 @@ function MagicCard({
             </button>
           </div>
 
-          {/* Motion-graphic mosaic: colored tiles sweep aside one after another to reveal the card. */}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 grid grid-cols-3 grid-rows-4 overflow-hidden">
-            {Array.from({ length: 12 }, (_, tile) => (
-              <motion.span
-                key={tile}
-                className="relative overflow-hidden"
-                style={{
-                  backgroundColor: MOSAIC_COLORS[(tile + index * 2) % MOSAIC_COLORS.length],
-                  transformOrigin: tile % 2 ? 'bottom' : 'top',
-                }}
-                initial={reduced ? false : { scaleY: 1, opacity: 1 }}
-                whileInView={{ scaleY: 0, opacity: 0 }}
-                viewport={{ once: true, amount: 0.15 }}
-                transition={{
-                  duration: reduced ? 0 : 0.6,
-                  delay: reduced ? 0 : 0.25 + ((tile * 5 + index * 3) % 12) * 0.067,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
-              >
-                <span
-                  className="absolute inset-0 opacity-20"
-                  style={{ backgroundImage: 'url(' + TEXTURE + ')', backgroundSize: '180px 203px' }}
-                />
-              </motion.span>
-            ))}
-          </div>
+          {/* Continuously cycling Jitter-style color mosaic. Tiles move in
+              staggered groups while leaving the underlying artwork visible.
+              It never captures clicks and disappears while the card is flipped. */}
+          {!reduced && !flipped && (
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 grid grid-cols-3 grid-rows-4 overflow-hidden">
+              {Array.from({ length: 12 }, (_, tile) => (
+                <motion.span
+                  key={tile}
+                  className="relative overflow-hidden"
+                  style={{
+                    backgroundColor: MOSAIC_COLORS[(tile + index * 2) % MOSAIC_COLORS.length],
+                    transformOrigin: tile % 3 === 0 ? 'left' : tile % 3 === 1 ? 'top' : 'right',
+                  }}
+                  initial={{ opacity: 0, scaleX: 0.05, scaleY: 1 }}
+                  animate={{
+                    opacity: [0, 0.87, 0.87, 0, 0],
+                    scaleX: [0.05, 1, 1, 0.05, 0.05],
+                    scaleY: [1, 1, 1, 1, 1],
+                  }}
+                  transition={{
+                    duration: 7.2,
+                    times: [0, 0.065, 0.16, 0.24, 1],
+                    delay: ((tile * 5 + index * 3) % 12) * 0.46,
+                    repeat: Infinity,
+                    repeatType: 'loop',
+                    ease: 'easeInOut',
+                  }}
+                >
+                  <span
+                    className="absolute inset-0 opacity-25"
+                    style={{ backgroundImage: 'url(' + TEXTURE + ')', backgroundSize: '180px 203px' }}
+                  />
+                </motion.span>
+              ))}
+            </div>
+          )}
 
           {/* The back is a legible folklore story card. */}
           <div
