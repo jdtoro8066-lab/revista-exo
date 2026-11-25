@@ -75,8 +75,6 @@ const swatches = [
 // A small, transparent tile extracted from the texture supplied by the
 // illustrator (TEXTURA.pdf). Its color is controlled exclusively by this section.
 const TEXTURE = '/textures/exo-folklore.png'
-// Alternating story-colored shutters reveal the original artworks as an animated mosaic.
-const MOSAIC_COLORS = ['#B50755', '#F25D07', '#FBB728', '#F6ECD3', '#2D9EC8', '#1770AC', '#03738C']
 
 const SPARKS = [
   { left: '8%', top: '18%', dx: -34, dy: -42, delay: 0.02 },
@@ -156,59 +154,8 @@ function MagicCard({
               aria-label={'Revelar la historia de ' + lore.heading}
               className="group relative block h-full w-full cursor-pointer text-left focus-visible:outline-4 focus-visible:outline-offset-[-4px] focus-visible:outline-exo-red"
             >
-              {/* Jitter-inspired textured color mosaic, behind the figure.
-                  Blocks slide across rows and rise/fall continuously, but never
-                  paint over the original illustration or its title. */}
-              <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-                {Array.from({ length: 4 }, (_, row) => (
-                  <motion.div
-                    key={row}
-                    className="absolute -left-[17%] grid h-1/4 w-[134%] grid-cols-5"
-                    style={{ top: row * 25 + '%' }}
-                    initial={false}
-                    animate={reduced ? undefined : {
-                      x: row % 2 ? ['-8%', '10%', '0%', '-8%'] : ['8%', '-10%', '0%', '8%'],
-                    }}
-                    transition={{
-                      duration: 6.8 + row * 0.6,
-                      repeat: Infinity,
-                      ease: 'easeInOut',
-                      times: [0, 0.33, 0.67, 1],
-                    }}
-                  >
-                    {Array.from({ length: 5 }, (_, col) => {
-                      const color = MOSAIC_COLORS[(row * 3 + col * 2 + index) % MOSAIC_COLORS.length]
-                      return (
-                        <motion.span
-                          key={col}
-                          className="relative block h-full overflow-hidden border border-[#F6ECD3]/15"
-                          style={{ backgroundColor: color }}
-                          initial={false}
-                          animate={reduced ? undefined : {
-                            y: (row + col) % 2 ? ['0%', '12%', '-9%', '0%'] : ['0%', '-12%', '9%', '0%'],
-                            scaleX: [1, 0.87, 1.05, 1],
-                          }}
-                          transition={{
-                            duration: 4.6 + ((row + col) % 4) * 0.8,
-                            repeat: Infinity,
-                            ease: 'easeInOut',
-                            delay: (row + col) * 0.12,
-                          }}
-                        >
-                          <span
-                            className="absolute inset-0 opacity-30"
-                            style={{
-                              backgroundImage: 'url(' + TEXTURE + ')',
-                              backgroundSize: '150px 170px',
-                            }}
-                          />
-                        </motion.span>
-                      )
-                    })}
-                  </motion.div>
-                ))}
-                <div className="absolute inset-0 bg-gradient-to-b from-[#062D4B]/5 via-transparent to-[#062D4B]/30" />
-              </div>
+              {/* Solid character-specific palette color from lore.background.
+                  The animated figure and its symbolic ornaments remain visible. */}
               <span aria-hidden="true" className="pointer-events-none absolute inset-[10px] z-20 border border-[#F6ECD3]/45" />
               <motion.span
                 className="pointer-events-none absolute inset-[1%] z-10"
