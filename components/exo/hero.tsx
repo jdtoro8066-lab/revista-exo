@@ -135,6 +135,13 @@ export function Hero() {
               Explorar la revista
               <ArrowDown className="size-4 transition-transform group-hover:translate-y-1" aria-hidden="true" />
             </a>
+            <a
+              href="#descargar-app"
+              className="mt-4 inline-flex items-center gap-2 border-b border-exo-cream/50 pb-1 font-display text-xs font-semibold uppercase tracking-[0.15em] text-exo-cream transition-colors hover:border-exo-red hover:text-exo-red focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-exo-cream"
+            >
+              Descargar EXO — Rusia AR
+              <ArrowDown className="size-4" aria-hidden="true" />
+            </a>
           </motion.div>
         </motion.div>
 

@@ -2,6 +2,7 @@ import { currentIssue, illustrations, models, projects, videos } from '@/lib/con
 import { MotionProvider } from '@/components/exo/motion-provider'
 import { SiteNav } from '@/components/exo/site-nav'
 import { Hero } from '@/components/exo/hero'
+import { AppDownload } from '@/components/exo/app-download'
 import { PdfMagazineReader } from '@/components/exo/pdf-magazine-reader'
 import { IllustrationsGallery } from '@/components/exo/illustrations-gallery'
 import { Audiovisual } from '@/components/exo/audiovisual'
@@ -16,6 +17,7 @@ export default function Page() {
       <SiteNav />
       <main>
         <Hero />
+        <AppDownload />
         <PdfMagazineReader issue={currentIssue} />
         <IllustrationsGallery items={illustrations} />
         <Audiovisual items={videos} />
