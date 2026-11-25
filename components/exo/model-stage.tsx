@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Center, ContactShadows, Environment, Html, Lightformer, OrbitControls, useGLTF } from '@react-three/drei'
+import { Center, ContactShadows, Environment, Html, Lightformer, OrbitControls, PerformanceMonitor, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { ModelProject } from '@/lib/content'
@@ -329,8 +329,11 @@ export default function ModelStage({
   onReady: () => void
 }) {
   const [displayed, setDisplayed] = useState<string | null>(activeKey)
+  // Scale render resolution to observed device FPS without changing the GLB asset.
+  const [qualityFactor, setQualityFactor] = useState(0.6)
   const activeEntry = entries.find((entry) => entry.key === activeKey)
   const isHeavyGlb = Boolean(activeEntry?.url || activeEntry?.model?.modelUrl)
+  const dpr = isHeavyGlb ? 0.65 + qualityFactor * 0.6 : 0.85 + qualityFactor * 0.65
   const [introKey] = useState(activeKey)
   const controls = useRef<OrbitControlsImpl | null>(null)
   const measures = useRef<Record<string, Measure>>({})
@@ -350,12 +353,20 @@ export default function ModelStage({
   return (
     <Canvas
       shadows={!isHeavyGlb}
-      dpr={isHeavyGlb ? [1, 1.25] : level === 'full' ? [1, 1.5] : [1, 1.25]}
+      dpr={Math.min(dpr, level === 'full' ? 1.5 : 1.15)}
       frameloop={paused ? 'never' : 'always'}
       camera={{ position: [0, 0.9, 8], fov: 36 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       onCreated={onReady}
     >
+      <PerformanceMonitor
+        factor={0.6}
+        step={0.15}
+        flipflops={4}
+        bounds={(refreshRate) => refreshRate > 90 ? [45, 75] : [32, 53]}
+        onChange={({ factor }) => setQualityFactor(factor)}
+        onFallback={() => setQualityFactor(0)}
+      />
       <ambientLight intensity={0.3} />
       <spotLight position={[4, 6, 4]} angle={0.4} penumbra={1} intensity={60} castShadow={!isHeavyGlb} color={CREAM} shadow-mapSize={[1024, 1024]} />
       <pointLight position={[-4, 1, -2]} intensity={20} color={RED} />
