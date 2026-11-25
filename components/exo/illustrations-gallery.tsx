@@ -275,11 +275,11 @@ export function IllustrationsGallery({ items }: { items: Illustration[] }) {
           <SectionHeading
             eyebrow="Galería encantada"
             title="Ilustraciones"
-            description="Descubre seis cartas de cuentos eslavos, sus relatos y un mosaico de colores en movimiento. Amplía cada ilustración y resuelve su rompecabezas para recibir un mensaje mágico."
+            description="Descubre seis cartas de cuentos eslavos, sus relatos y sus colores. Amplía cada ilustración y resuelve su rompecabezas para recibir un mensaje mágico."
           />
         </div>
 
-        {/* Only this exhibition panel changes palette and pattern contrast. */}
+        {/* Only this exhibition panel changes its solid background color. */}
         <div className="relative mt-12 overflow-hidden border border-[#F6ECD3]/20 p-4 pb-10 sm:p-6 md:mt-16 md:p-9 md:pb-12">
           <motion.div
             aria-hidden="true"
@@ -287,21 +287,6 @@ export function IllustrationsGallery({ items }: { items: Illustration[] }) {
             animate={{ backgroundColor: fieldColor }}
             transition={{ duration: reduced ? 0 : 0.85, ease: 'easeInOut' }}
           />
-          <motion.div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0"
-            animate={{ backgroundColor: ink, opacity: isLight ? 0.14 : 0.2 }}
-            transition={{ duration: reduced ? 0 : 0.85 }}
-            style={{
-              maskImage: 'url(' + TEXTURE + ')',
-              WebkitMaskImage: 'url(' + TEXTURE + ')',
-              maskRepeat: 'repeat',
-              WebkitMaskRepeat: 'repeat',
-              maskSize: '320px 360px',
-              WebkitMaskSize: '320px 360px',
-            }}
-          />
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-[#062D4B]/5 to-[#062D4B]/15" />
           <div className="relative z-10 flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-center sm:justify-between" style={{ borderColor: isLight ? '#062D4B35' : '#F6ECD355' }}>
             <div style={{ color: ink }}>
               <p className="font-display text-xs font-semibold uppercase tracking-[0.24em]">Elige el color del relato</p>
