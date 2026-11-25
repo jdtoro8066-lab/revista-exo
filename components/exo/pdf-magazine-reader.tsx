@@ -1,0 +1,265 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { motion, type PanInfo } from 'motion/react'
+import { ChevronLeft, ChevronRight, Download, Maximize2, Minimize2, ZoomIn, ZoomOut } from 'lucide-react'
+import type { MagazineIssue } from '@/lib/content'
+import { MagazineReader } from './magazine-reader'
+import { SectionHeading } from './ornaments'
+import { cn } from '@/lib/utils'
+
+const PDF_URL = '/revista-exo.pdf'
+const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'
+const WORKER_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
+
+type PdfViewport = { width: number; height: number }
+type PdfPage = {
+  getViewport: (options: { scale: number }) => PdfViewport
+  render: (options: { canvasContext: CanvasRenderingContext2D; viewport: PdfViewport }) => { promise: Promise<void> }
+}
+type PdfDocument = { numPages: number; getPage: (number: number) => Promise<PdfPage> }
+type PdfJs = {
+  GlobalWorkerOptions: { workerSrc: string }
+  getDocument: (url: string) => { promise: Promise<PdfDocument> }
+}
+
+declare global {
+  interface Window {
+    pdfjsLib?: PdfJs
+  }
+}
+
+/**
+ * Every PDF sheet is one original InDesign export page:
+ * 1 = front cover; 2–24 = already assembled two-page spreads; 25 = back cover.
+ * Do not pair adjacent PDF pages: that would show four printed pages at a time.
+ */
+export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
+  const [document, setDocument] = useState<PdfDocument | null>(null)
+  const [unavailable, setUnavailable] = useState(false)
+  const [pageNumber, setPageNumber] = useState(1)
+  const [turn, setTurn] = useState<{ from: number; to: number; direction: number; previous: string; next: string } | null>(null)
+  const busyRef = useRef(false)
+  const pageCache = useRef(new Map<number, { src: string; aspect: number }>())
+  const [image, setImage] = useState<string | null>(null)
+  const [pageAspect, setPageAspect] = useState(612 / 792)
+  const [fullscreen, setFullscreen] = useState(false)
+  const [zoom, setZoom] = useState(false)
+  const frameRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function load() {
+      try {
+        const response = await fetch(PDF_URL, { method: 'HEAD' })
+        if (!response.ok) throw new Error('The magazine PDF is not yet in /public')
+        if (!window.pdfjsLib) {
+          await new Promise<void>((resolve, reject) => {
+            const script = window.document.createElement('script')
+            script.src = PDFJS_URL
+            script.async = true
+            script.onload = () => resolve()
+            script.onerror = () => reject(new Error('Unable to load PDF renderer'))
+            window.document.head.appendChild(script)
+          })
+        }
+        const pdfjs = window.pdfjsLib
+        if (!pdfjs) throw new Error('PDF renderer unavailable')
+        pdfjs.GlobalWorkerOptions.workerSrc = WORKER_URL
+        const pdf = await pdfjs.getDocument(PDF_URL).promise
+        if (!cancelled) setDocument(pdf)
+      } catch {
+        if (!cancelled) setUnavailable(true)
+      }
+    }
+    void load()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const renderPage = useCallback(async (pdf: PdfDocument, number: number) => {
+    const cached = pageCache.current.get(number)
+    if (cached) return cached
+    const page = await pdf.getPage(number)
+    const original = page.getViewport({ scale: 1 })
+    const viewport = page.getViewport({ scale: 1600 / original.width })
+    const canvas = window.document.createElement('canvas')
+    canvas.width = Math.ceil(viewport.width)
+    canvas.height = Math.ceil(viewport.height)
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('Canvas is unavailable')
+    await page.render({ canvasContext: context, viewport }).promise
+    const result = { src: canvas.toDataURL('image/jpeg', 0.89), aspect: original.width / original.height }
+    pageCache.current.set(number, result)
+    return result
+  }, [])
+
+  useEffect(() => {
+    if (!document) return
+    let cancelled = false
+    void renderPage(document, pageNumber).then((page) => {
+      if (!cancelled) {
+        setImage(page.src)
+        setPageAspect(page.aspect)
+      }
+    }).catch(() => {
+      if (!cancelled) setUnavailable(true)
+    })
+    return () => { cancelled = true }
+  }, [document, renderPage])
+
+  const go = useCallback(async (delta: number) => {
+    if (!document || !image || busyRef.current) return
+    const to = pageNumber + delta
+    if (to < 1 || to > document.numPages) return
+    busyRef.current = true
+    try {
+      const next = await renderPage(document, to)
+      setTurn({ from: pageNumber, to, direction: delta, previous: image, next: next.src })
+      setPageAspect(next.aspect)
+    } catch {
+      busyRef.current = false
+    }
+  }, [document, image, pageNumber, renderPage])
+
+  const completeTurn = useCallback(() => {
+    if (!turn) return
+    setPageNumber(turn.to)
+    setImage(turn.next)
+    setTurn(null)
+    busyRef.current = false
+  }, [turn])
+
+  useEffect(() => {
+    const onFullscreenChange = () => setFullscreen(window.document.fullscreenElement === frameRef.current)
+    window.document.addEventListener('fullscreenchange', onFullscreenChange)
+    return () => window.document.removeEventListener('fullscreenchange', onFullscreenChange)
+  }, [])
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!fullscreen) return
+      if (event.key === 'ArrowRight') void go(1)
+      if (event.key === 'ArrowLeft') void go(-1)
+      if (event.key === 'Escape') setZoom(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [fullscreen, go])
+
+  // Preserve the currently published magazine while the original PDF has not been uploaded.
+  if (unavailable) return <MagazineReader issue={issue} />
+
+  const onSwipe = (_: unknown, info: PanInfo) => {
+    if (info.offset.x < -65) void go(1)
+    if (info.offset.x > 65) void go(-1)
+  }
+
+  return (
+    <section id="revista" aria-labelledby="revista-title" className="relative overflow-hidden bg-exo-blue py-24 md:py-32">
+      <div aria-hidden="true" className="exo-texture absolute inset-0 opacity-70" />
+      <div className="relative mx-auto max-w-7xl px-5 md:px-8">
+        <div id="revista-title">
+          <SectionHeading
+            eyebrow={`${issue.number} — ${issue.country}`}
+            title="La revista"
+            description="Lee la edición completa de EXO. Pasa las hojas deslizando, con las flechas o desde el modo pantalla completa."
+          />
+        </div>
+        <div ref={frameRef} className="mt-14 overflow-hidden border border-exo-cream/15 bg-exo-deep p-3 sm:p-6 [&:fullscreen]:flex [&:fullscreen]:flex-col [&:fullscreen]:justify-center">
+          <div className={cn('relative flex min-h-[340px] items-center justify-center overflow-auto', fullscreen ? 'flex-1' : 'h-[min(75vh,720px)]')}>
+            <motion.div
+              className="relative flex h-full w-full cursor-grab items-center justify-center active:cursor-grabbing"
+              drag="x"
+              dragConstraints={{ left: 0, right: 0 }}
+              dragElastic={0.12}
+              onDragEnd={onSwipe}
+              style={{ perspective: 1800 }}
+            >
+              {image ? (
+                <div
+                  className={cn('relative h-full max-w-full select-none shadow-2xl', zoom && 'scale-125')}
+                  style={{ aspectRatio: pageAspect, transformStyle: 'preserve-3d' }}
+                >
+                  {/* Underlying spread is revealed as the paper folds toward the book's spine. */}
+                  <div
+                    className="absolute inset-0 bg-cover bg-center"
+                    style={{ backgroundImage: `url("${turn?.next ?? image}")` }}
+                    role="img"
+                    aria-label={pageNumber === 1 && !turn ? 'Portada de EXO' : `Pliego ${turn?.to ?? pageNumber} de la revista EXO`}
+                  />
+                  {turn ? (
+                    <>
+                      <div
+                        className={cn('absolute inset-y-0 w-1/2', turn.direction > 0 ? 'left-0' : 'right-0')}
+                        style={{
+                          backgroundImage: `url("${turn.previous}")`,
+                          backgroundSize: '200% 100%',
+                          backgroundPosition: turn.direction > 0 ? 'left center' : 'right center',
+                        }}
+                      />
+                      <motion.div
+                        key={`${turn.from}-${turn.to}`}
+                        initial={{ rotateY: 0 }}
+                        animate={{ rotateY: turn.direction > 0 ? -180 : 180 }}
+                        transition={{ duration: 0.95, ease: [0.45, 0, 0.2, 1] }}
+                        onAnimationComplete={completeTurn}
+                        className={cn('absolute inset-y-0 w-1/2', turn.direction > 0 ? 'right-0' : 'left-0')}
+                        style={{
+                          transformOrigin: turn.direction > 0 ? 'left center' : 'right center',
+                          transformStyle: 'preserve-3d',
+                          zIndex: 3,
+                        }}
+                      >
+                        <div
+                          className="absolute inset-0 shadow-[inset_12px_0_22px_rgba(0,0,0,0.25)]"
+                          style={{
+                            backgroundImage: `url("${turn.previous}")`,
+                            backgroundSize: '200% 100%',
+                            backgroundPosition: turn.direction > 0 ? 'right center' : 'left center',
+                            backfaceVisibility: 'hidden',
+                          }}
+                        />
+                        <div
+                          className="absolute inset-0 shadow-[inset_-12px_0_22px_rgba(0,0,0,0.2)]"
+                          style={{
+                            backgroundImage: `url("${turn.next}")`,
+                            backgroundSize: '200% 100%',
+                            backgroundPosition: turn.direction > 0 ? 'left center' : 'right center',
+                            transform: 'rotateY(180deg)',
+                            backfaceVisibility: 'hidden',
+                          }}
+                        />
+                      </motion.div>
+                      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 z-10 w-px bg-black/35 shadow-[0_0_15px_4px_rgba(0,0,0,0.18)]" />
+                    </>
+                  ) : (
+                    <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-black/15 shadow-[0_0_12px_2px_rgba(0,0,0,0.12)]" />
+                  )}
+                </div>
+              ) : (
+                <p role="status" className="font-display text-sm uppercase tracking-widest text-exo-cream/70">Cargando revista…</p>
+              )}
+            </motion.div>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-exo-cream">
+            <div className="flex items-center gap-3">
+              <button type="button" aria-label="Página anterior" disabled={pageNumber === 1 || !document} onClick={() => void go(-1)} className="border border-exo-cream/30 p-3 disabled:opacity-30"><ChevronLeft className="size-5" /></button>
+              <span aria-live="polite" className="font-display text-xs uppercase tracking-widest">Pliego {pageNumber} / {document?.numPages ?? 25}</span>
+              <button type="button" aria-label="Página siguiente" disabled={!document || pageNumber === document.numPages} onClick={() => void go(1)} className="border border-exo-cream/30 p-3 disabled:opacity-30"><ChevronRight className="size-5" /></button>
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" aria-label={zoom ? 'Reducir' : 'Ampliar'} onClick={() => setZoom((value) => !value)} className="border border-exo-cream/30 p-3">{zoom ? <ZoomOut className="size-5" /> : <ZoomIn className="size-5" />}</button>
+              <button type="button" aria-label={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'} onClick={() => { if (fullscreen) void window.document.exitFullscreen(); else void frameRef.current?.requestFullscreen() }} className="border border-exo-cream/30 p-3">{fullscreen ? <Minimize2 className="size-5" /> : <Maximize2 className="size-5" />}</button>
+              <a href={PDF_URL} download="Revista EXO.pdf" className="inline-flex items-center gap-2 border border-exo-cream/30 p-3 font-display text-xs uppercase tracking-wider"><Download className="size-5" /><span className="hidden sm:inline">Descargar PDF</span></a>
+            </div>
+          </div>
+          <p className="mt-3 text-center text-xs text-exo-cream/50">Portada y contraportada individuales · El interior conserva los pliegos originales del PDF.</p>
+        </div>
+      </div>
+    </section>
+  )
+}
