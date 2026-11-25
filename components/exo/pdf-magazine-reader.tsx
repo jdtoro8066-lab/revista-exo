@@ -1,7 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { animate, motion, useMotionValue, useTransform, type PanInfo } from 'motion/react'
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
+import { animate, motion, useMotionValue, useTransform } from 'motion/react'
 import { ChevronLeft, ChevronRight, Download, Maximize2, Minimize2, ZoomIn, ZoomOut } from 'lucide-react'
 import type { MagazineIssue } from '@/lib/content'
 import { MagazineReader } from './magazine-reader'
@@ -157,6 +157,7 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
   const [fullscreen, setFullscreen] = useState(false)
   const [zoom, setZoom] = useState(false)
   const frameRef = useRef<HTMLDivElement>(null)
+  const pointerStartX = useRef<number | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -263,9 +264,13 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
   // Preserve the currently published magazine while the original PDF has not been uploaded.
   if (unavailable) return <MagazineReader issue={issue} />
 
-  const onSwipe = (_: unknown, info: PanInfo) => {
-    if (info.offset.x < -65) void go(1)
-    if (info.offset.x > 65) void go(-1)
+  const onPagePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    const start = pointerStartX.current
+    pointerStartX.current = null
+    if (start === null) return
+    const distance = event.clientX - start
+    if (distance < -65) void go(1)
+    else if (distance > 65) void go(-1)
   }
 
   return (
@@ -281,12 +286,11 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
         </div>
         <div ref={frameRef} className="mt-14 overflow-hidden border border-exo-cream/15 bg-exo-deep p-3 sm:p-6 [&:fullscreen]:flex [&:fullscreen]:flex-col [&:fullscreen]:justify-center">
           <div className={cn('relative flex min-h-[340px] items-center justify-center overflow-auto', fullscreen ? 'flex-1' : 'h-[min(75vh,720px)]')}>
-            <motion.div
-              className="relative flex h-full w-full cursor-grab items-center justify-center active:cursor-grabbing"
-              drag="x"
-              dragConstraints={{ left: 0, right: 0 }}
-              dragElastic={0.12}
-              onDragEnd={onSwipe}
+            <div
+              className="relative flex h-full w-full cursor-default items-center justify-center touch-pan-y"
+              onPointerDown={(event) => { pointerStartX.current = event.clientX }}
+              onPointerUp={onPagePointerUp}
+              onPointerCancel={() => { pointerStartX.current = null }}
               style={{ perspective: 1800 }}
             >
               {image ? (
@@ -319,7 +323,7 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
               ) : (
                 <p role="status" className="font-display text-sm uppercase tracking-widest text-exo-cream/70">Cargando revista…</p>
               )}
-            </motion.div>
+            </div>
           </div>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-exo-cream">
