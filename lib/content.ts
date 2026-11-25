@@ -46,7 +46,7 @@ export type ModelProject = {
   description: string
   material: string
   year: number
-  model: 'matryoshka' | 'ornament' | 'firebird-egg'
+  model: 'matryoshka' | 'ornament' | 'firebird-egg' | 'ivan-prince'
   modelUrl?: string
 }
 
@@ -185,7 +185,7 @@ export const models: ModelProject[] = [
     description: 'Modelo tridimensional original de Iván, protagonista de los relatos maravillosos eslavos. Gira la figura y explora sus detalles desde todos los ángulos.',
     material: 'Modelo 3D · GLB',
     year: 2026,
-    model: 'ornament',
+    model: 'ivan-prince',
     modelUrl: '/models/IVAN_PRINCE.glb',
   },
   {
