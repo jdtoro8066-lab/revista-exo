@@ -180,40 +180,74 @@ function MagicCard({
             </button>
           </div>
 
-          {/* Continuously cycling Jitter-style color mosaic. Tiles move in
-              staggered groups while leaving the underlying artwork visible.
-              It never captures clicks and disappears while the card is flipped. */}
+          {/* A living editorial mosaic: entire horizontal strips of rectangular
+              color panels and image windows slide like the supplied Jitter
+              reference. Individual blocks also lift vertically. This isn't a
+              flashing overlay; the artwork is genuinely revealed between tiles. */}
           {!reduced && !flipped && (
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 grid grid-cols-3 grid-rows-4 overflow-hidden">
-              {Array.from({ length: 12 }, (_, tile) => (
-                <motion.span
-                  key={tile}
-                  className="relative overflow-hidden"
-                  style={{
-                    backgroundColor: MOSAIC_COLORS[(tile + index * 2) % MOSAIC_COLORS.length],
-                    transformOrigin: tile % 3 === 0 ? 'left' : tile % 3 === 1 ? 'top' : 'right',
-                  }}
-                  initial={{ opacity: 0, scaleX: 0.05, scaleY: 1 }}
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+              {Array.from({ length: 4 }, (_, row) => (
+                <motion.div
+                  key={row}
+                  className="absolute left-[-25%] grid h-1/4 w-[150%] grid-cols-6"
+                  style={{ top: row * 25 + '%' }}
+                  initial={false}
                   animate={{
-                    opacity: [0, 0.87, 0.87, 0, 0],
-                    scaleX: [0.05, 1, 1, 0.05, 0.05],
-                    scaleY: [1, 1, 1, 1, 1],
+                    x: row % 2 === 0 ? ['0%', '15%', '0%', '-15%', '0%'] : ['-15%', '0%', '15%', '0%', '-15%'],
                   }}
                   transition={{
-                    duration: 7.2,
-                    times: [0, 0.065, 0.16, 0.24, 1],
-                    delay: ((tile * 5 + index * 3) % 12) * 0.46,
-                    repeat: Infinity,
-                    repeatType: 'loop',
+                    duration: 7.2 + row * 0.55,
                     ease: 'easeInOut',
+                    times: [0, 0.25, 0.5, 0.75, 1],
+                    repeat: Infinity,
                   }}
                 >
-                  <span
-                    className="absolute inset-0 opacity-25"
-                    style={{ backgroundImage: 'url(' + TEXTURE + ')', backgroundSize: '180px 203px' }}
-                  />
-                </motion.span>
+                  {Array.from({ length: 6 }, (_, col) => {
+                    const signature = (col * 7 + row * 5 + index * 3) % 9
+                    const colored = signature < 4
+                    const imageWindow = signature === 4 || signature === 7
+                    return (
+                      <motion.div
+                        key={col}
+                        className="relative h-full overflow-hidden border-[0.5px] border-[#F6ECD3]/10"
+                        initial={false}
+                        animate={{
+                          y: (row + col) % 3 === 0 ? ['0%', '-25%', '0%', '25%', '0%'] : ['0%', '20%', '0%', '-20%', '0%'],
+                          opacity: colored ? [0.88, 0.98, 0.88, 0.94, 0.88] : [0.88, 0.94, 0.88, 1, 0.88],
+                        }}
+                        transition={{
+                          duration: 6.4 + ((row + col) % 3) * 0.9,
+                          repeat: Infinity,
+                          ease: 'easeInOut',
+                          delay: (row * 2 + col) * 0.11,
+                        }}
+                        style={colored ? {
+                          backgroundColor: MOSAIC_COLORS[(index + row * 2 + col) % MOSAIC_COLORS.length],
+                        } : imageWindow ? {
+                          backgroundColor: '#F6ECD3',
+                          backgroundImage: 'url("' + item.src + '")',
+                          backgroundSize: '400% 400%',
+                          backgroundPosition: (Math.min(3, col % 4) * 100 / 3) + '% ' + (row * 100 / 3) + '%',
+                          backgroundRepeat: 'no-repeat',
+                        } : {
+                          backgroundColor: 'transparent',
+                        }}
+                      >
+                        {colored && (
+                          <span
+                            className="absolute inset-0 opacity-25"
+                            style={{ backgroundImage: 'url(' + TEXTURE + ')', backgroundSize: '140px 160px' }}
+                          />
+                        )}
+                      </motion.div>
+                    )
+                  })}
+                </motion.div>
               ))}
+              {/* A light grid ties the motion together without hiding the art. */}
+              <div className="absolute inset-0 grid grid-cols-4 grid-rows-4 opacity-15">
+                {Array.from({ length: 16 }, (_, cell) => <span key={cell} className="border border-[#F6ECD3]/35" />)}
+              </div>
             </div>
           )}
 
