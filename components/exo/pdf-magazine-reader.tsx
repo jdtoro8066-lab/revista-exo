@@ -300,10 +300,14 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
     if (!direction || pageNumber + direction < 1 || pageNumber + direction > document.numPages) return
     gestureRef.current = { id: event.pointerId, startX: event.clientX, width: rect.width, direction, progress: 0, released: false }
     event.currentTarget.setPointerCapture(event.pointerId)
+    const gesture = gestureRef.current
     void go(direction).then(() => {
-      const gesture = gestureRef.current
-      if (!gesture || gesture.direction !== direction || gesture.released) return
-      if (turnRef.current) curlProgress.set(gesture.progress)
+      if (!turnRef.current) return
+      if (gesture.released) {
+        animateRelease(gesture.progress >= 0.43)
+      } else {
+        curlProgress.set(gesture.progress)
+      }
     })
   }
 
@@ -328,14 +332,7 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
     }
     const finish = !cancelled && gesture.progress >= 0.43
     if (turnRef.current) animateRelease(finish)
-    else {
-      // Release can happen before the neighbouring PDF spread finishes rendering.
-      // The pending page load may still complete; its callback handles the release.
-      const pendingDirection = gesture.direction
-      void renderPage(document!, pageNumber + pendingDirection).then(() => {
-        if (turnRef.current && busyRef.current) animateRelease(finish)
-      }).catch(() => { busyRef.current = false })
-    }
+    // When PDF loading is still pending, the onPointerDown promise handles release.
   }
 
   return (
