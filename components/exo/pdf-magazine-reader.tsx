@@ -47,7 +47,6 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
 
   useEffect(() => {
     let cancelled = false
-    let script: HTMLScriptElement | null = null
 
     async function load() {
       try {
@@ -55,7 +54,7 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
         if (!response.ok) throw new Error('The magazine PDF is not yet in /public')
         if (!window.pdfjsLib) {
           await new Promise<void>((resolve, reject) => {
-            script = window.document.createElement('script')
+            const script = window.document.createElement('script')
             script.src = PDFJS_URL
             script.async = true
             script.onload = () => resolve()
@@ -75,8 +74,6 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
     void load()
     return () => {
       cancelled = true
-      // Keep the shared PDF.js script loaded for later re-mounts.
-      if (script) script.onerror = null
     }
   }, [])
 
