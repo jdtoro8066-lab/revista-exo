@@ -186,7 +186,7 @@ export const models: ModelProject[] = [
     material: 'Modelo 3D · GLB',
     year: 2026,
     model: 'koschei',
-    modelUrl: '/models/goshei_inmortal_v1.glb',
+    modelUrl: '/models/goshei_inmortal_v1_optimized.glb',
   },
   {
     id: 'vasilisa-3d',
@@ -195,7 +195,7 @@ export const models: ModelProject[] = [
     material: 'Modelo 3D · GLB',
     year: 2026,
     model: 'vasilisa',
-    modelUrl: '/models/vasilisa.glb',
+    modelUrl: '/models/vasilisa_optimized.glb',
   },
   {
     id: 'ivan-prince',
@@ -204,7 +204,7 @@ export const models: ModelProject[] = [
     material: 'Modelo 3D · GLB',
     year: 2026,
     model: 'ivan-prince',
-    modelUrl: '/models/IVAN_PRINCE.glb',
+    modelUrl: '/models/IVAN_PRINCE_optimized.glb',
   },
   {
     id: 'matryoshka',
