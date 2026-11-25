@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AnimatePresence, motion, type PanInfo } from 'motion/react'
+import { motion, type PanInfo } from 'motion/react'
 import { ChevronLeft, ChevronRight, Download, Maximize2, Minimize2, ZoomIn, ZoomOut } from 'lucide-react'
 import type { MagazineIssue } from '@/lib/content'
 import { MagazineReader } from './magazine-reader'
@@ -38,7 +38,9 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
   const [document, setDocument] = useState<PdfDocument | null>(null)
   const [unavailable, setUnavailable] = useState(false)
   const [pageNumber, setPageNumber] = useState(1)
-  const [direction, setDirection] = useState(1)
+  const [turn, setTurn] = useState<{ from: number; to: number; direction: number; previous: string; next: string } | null>(null)
+  const busyRef = useRef(false)
+  const pageCache = useRef(new Map<number, { src: string; aspect: number }>())
   const [image, setImage] = useState<string | null>(null)
   const [pageAspect, setPageAspect] = useState(612 / 792)
   const [fullscreen, setFullscreen] = useState(false)
@@ -77,37 +79,58 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
     }
   }, [])
 
+  const renderPage = useCallback(async (pdf: PdfDocument, number: number) => {
+    const cached = pageCache.current.get(number)
+    if (cached) return cached
+    const page = await pdf.getPage(number)
+    const original = page.getViewport({ scale: 1 })
+    const viewport = page.getViewport({ scale: 1600 / original.width })
+    const canvas = window.document.createElement('canvas')
+    canvas.width = Math.ceil(viewport.width)
+    canvas.height = Math.ceil(viewport.height)
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('Canvas is unavailable')
+    await page.render({ canvasContext: context, viewport }).promise
+    const result = { src: canvas.toDataURL('image/jpeg', 0.89), aspect: original.width / original.height }
+    pageCache.current.set(number, result)
+    return result
+  }, [])
+
   useEffect(() => {
     if (!document) return
     let cancelled = false
-    setImage(null)
-    void (async () => {
-      try {
-        const page = await document.getPage(pageNumber)
-        const original = page.getViewport({ scale: 1 })
-        const viewport = page.getViewport({ scale: 1600 / original.width })
-        const canvas = window.document.createElement('canvas')
-        canvas.width = Math.ceil(viewport.width)
-        canvas.height = Math.ceil(viewport.height)
-        const context = canvas.getContext('2d')
-        if (!context) return
-        await page.render({ canvasContext: context, viewport }).promise
-        if (!cancelled) {
-          setPageAspect(original.width / original.height)
-          setImage(canvas.toDataURL('image/jpeg', 0.89))
-        }
-      } catch {
-        if (!cancelled) setImage(null)
+    void renderPage(document, pageNumber).then((page) => {
+      if (!cancelled) {
+        setImage(page.src)
+        setPageAspect(page.aspect)
       }
-    })()
+    }).catch(() => {
+      if (!cancelled) setUnavailable(true)
+    })
     return () => { cancelled = true }
-  }, [document, pageNumber])
+  }, [document, renderPage])
 
-  const go = useCallback((delta: number) => {
-    if (!document) return
-    setDirection(delta)
-    setPageNumber((current) => Math.max(1, Math.min(document.numPages, current + delta)))
-  }, [document])
+  const go = useCallback(async (delta: number) => {
+    if (!document || !image || busyRef.current) return
+    const to = pageNumber + delta
+    if (to < 1 || to > document.numPages) return
+    busyRef.current = true
+    try {
+      const next = await renderPage(document, to)
+      setTurn({ from: pageNumber, to, direction: delta, previous: image, next: next.src })
+      setPageAspect(next.aspect)
+    } catch {
+      busyRef.current = false
+    }
+  }, [document, image, pageNumber, renderPage])
+
+  const completeTurn = useCallback(() => {
+    if (!turn) return
+    setPageNumber(turn.to)
+    setImage(turn.next)
+    setTurn(null)
+    busyRef.current = false
+  }, [turn])
 
   useEffect(() => {
     const onFullscreenChange = () => setFullscreen(window.document.fullscreenElement === frameRef.current)
@@ -118,8 +141,8 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!fullscreen) return
-      if (event.key === 'ArrowRight') go(1)
-      if (event.key === 'ArrowLeft') go(-1)
+      if (event.key === 'ArrowRight') void go(1)
+      if (event.key === 'ArrowLeft') void go(-1)
       if (event.key === 'Escape') setZoom(false)
     }
     window.addEventListener('keydown', onKey)
@@ -130,8 +153,8 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
   if (unavailable) return <MagazineReader issue={issue} />
 
   const onSwipe = (_: unknown, info: PanInfo) => {
-    if (info.offset.x < -65) go(1)
-    if (info.offset.x > 65) go(-1)
+    if (info.offset.x < -65) void go(1)
+    if (info.offset.x > 65) void go(-1)
   }
 
   return (
@@ -147,43 +170,86 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
         </div>
         <div ref={frameRef} className="mt-14 overflow-hidden border border-exo-cream/15 bg-exo-deep p-3 sm:p-6 [&:fullscreen]:flex [&:fullscreen]:flex-col [&:fullscreen]:justify-center">
           <div className={cn('relative flex min-h-[340px] items-center justify-center overflow-auto', fullscreen ? 'flex-1' : 'h-[min(75vh,720px)]')}>
-            <AnimatePresence mode="wait" custom={direction}>
-              <motion.div
-                key={pageNumber}
-                custom={direction}
-                initial={{ opacity: 0, rotateY: direction > 0 ? -17 : 17, x: direction > 0 ? 50 : -50 }}
-                animate={{ opacity: 1, rotateY: 0, x: 0 }}
-                exit={{ opacity: 0, rotateY: direction > 0 ? 17 : -17, x: direction > 0 ? -50 : 50 }}
-                transition={{ duration: 0.45 }}
-                drag="x"
-                dragConstraints={{ left: 0, right: 0 }}
-                dragElastic={0.2}
-                onDragEnd={onSwipe}
-                className="flex h-full w-full items-center justify-center"
-                style={{ perspective: 1600 }}
-              >
-                {image ? (
-                  // These images are rendered from the PDF locally in the browser, not external assets.
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={image}
-                    alt={pageNumber === 1 ? 'Portada de la revista EXO' : pageNumber === document?.numPages ? 'Contraportada de EXO' : `Pliego ${pageNumber} de EXO`}
-                    draggable={false}
-                    className={cn('block h-auto max-h-full object-contain shadow-2xl select-none', zoom ? 'min-w-[125%] max-w-none sm:min-w-[110%]' : 'max-w-full')}
-                    style={{ aspectRatio: pageAspect }}
+            <motion.div
+              className="relative flex h-full w-full cursor-grab items-center justify-center active:cursor-grabbing"
+              drag="x"
+              dragConstraints={{ left: 0, right: 0 }}
+              dragElastic={0.12}
+              onDragEnd={onSwipe}
+              style={{ perspective: 1800 }}
+            >
+              {image ? (
+                <div
+                  className={cn('relative h-full max-w-full select-none shadow-2xl', zoom && 'scale-125')}
+                  style={{ aspectRatio: pageAspect, transformStyle: 'preserve-3d' }}
+                >
+                  {/* Underlying spread is revealed as the paper folds toward the book's spine. */}
+                  <div
+                    className="absolute inset-0 bg-cover bg-center"
+                    style={{ backgroundImage: `url("${turn?.next ?? image}")` }}
+                    role="img"
+                    aria-label={pageNumber === 1 && !turn ? 'Portada de EXO' : `Pliego ${turn?.to ?? pageNumber} de la revista EXO`}
                   />
-                ) : (
-                  <p role="status" className="font-display text-sm uppercase tracking-widest text-exo-cream/70">Cargando pliego…</p>
-                )}
-              </motion.div>
-            </AnimatePresence>
+                  {turn ? (
+                    <>
+                      <div
+                        className={cn('absolute inset-y-0 w-1/2', turn.direction > 0 ? 'left-0' : 'right-0')}
+                        style={{
+                          backgroundImage: `url("${turn.previous}")`,
+                          backgroundSize: '200% 100%',
+                          backgroundPosition: turn.direction > 0 ? 'left center' : 'right center',
+                        }}
+                      />
+                      <motion.div
+                        key={`${turn.from}-${turn.to}`}
+                        initial={{ rotateY: 0 }}
+                        animate={{ rotateY: turn.direction > 0 ? -180 : 180 }}
+                        transition={{ duration: 0.95, ease: [0.45, 0, 0.2, 1] }}
+                        onAnimationComplete={completeTurn}
+                        className={cn('absolute inset-y-0 w-1/2', turn.direction > 0 ? 'right-0' : 'left-0')}
+                        style={{
+                          transformOrigin: turn.direction > 0 ? 'left center' : 'right center',
+                          transformStyle: 'preserve-3d',
+                          zIndex: 3,
+                        }}
+                      >
+                        <div
+                          className="absolute inset-0 shadow-[inset_12px_0_22px_rgba(0,0,0,0.25)]"
+                          style={{
+                            backgroundImage: `url("${turn.previous}")`,
+                            backgroundSize: '200% 100%',
+                            backgroundPosition: turn.direction > 0 ? 'right center' : 'left center',
+                            backfaceVisibility: 'hidden',
+                          }}
+                        />
+                        <div
+                          className="absolute inset-0 shadow-[inset_-12px_0_22px_rgba(0,0,0,0.2)]"
+                          style={{
+                            backgroundImage: `url("${turn.next}")`,
+                            backgroundSize: '200% 100%',
+                            backgroundPosition: turn.direction > 0 ? 'left center' : 'right center',
+                            transform: 'rotateY(180deg)',
+                            backfaceVisibility: 'hidden',
+                          }}
+                        />
+                      </motion.div>
+                      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 z-10 w-px bg-black/35 shadow-[0_0_15px_4px_rgba(0,0,0,0.18)]" />
+                    </>
+                  ) : (
+                    <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-black/15 shadow-[0_0_12px_2px_rgba(0,0,0,0.12)]" />
+                  )}
+                </div>
+              ) : (
+                <p role="status" className="font-display text-sm uppercase tracking-widest text-exo-cream/70">Cargando revista…</p>
+              )}
+            </motion.div>
           </div>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-exo-cream">
             <div className="flex items-center gap-3">
-              <button type="button" aria-label="Página anterior" disabled={pageNumber === 1 || !document} onClick={() => go(-1)} className="border border-exo-cream/30 p-3 disabled:opacity-30"><ChevronLeft className="size-5" /></button>
+              <button type="button" aria-label="Página anterior" disabled={pageNumber === 1 || !document} onClick={() => void go(-1)} className="border border-exo-cream/30 p-3 disabled:opacity-30"><ChevronLeft className="size-5" /></button>
               <span aria-live="polite" className="font-display text-xs uppercase tracking-widest">Pliego {pageNumber} / {document?.numPages ?? 25}</span>
-              <button type="button" aria-label="Página siguiente" disabled={!document || pageNumber === document.numPages} onClick={() => go(1)} className="border border-exo-cream/30 p-3 disabled:opacity-30"><ChevronRight className="size-5" /></button>
+              <button type="button" aria-label="Página siguiente" disabled={!document || pageNumber === document.numPages} onClick={() => void go(1)} className="border border-exo-cream/30 p-3 disabled:opacity-30"><ChevronRight className="size-5" /></button>
             </div>
             <div className="flex items-center gap-2">
               <button type="button" aria-label={zoom ? 'Reducir' : 'Ampliar'} onClick={() => setZoom((value) => !value)} className="border border-exo-cream/30 p-3">{zoom ? <ZoomOut className="size-5" /> : <ZoomIn className="size-5" />}</button>
