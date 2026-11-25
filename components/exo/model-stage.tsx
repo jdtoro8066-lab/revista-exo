@@ -380,6 +380,7 @@ export default function ModelStage({
   handleRef,
   onInteract,
   onReady,
+  preview = false,
 }: {
   entries: StageEntry[]
   activeKey: string
@@ -390,6 +391,7 @@ export default function ModelStage({
   handleRef: RefObject<StageHandle | null>
   onInteract: () => void
   onReady: () => void
+  preview?: boolean
 }) {
   const [displayed, setDisplayed] = useState<string | null>(activeKey)
   const [introKey] = useState(activeKey)
@@ -410,8 +412,8 @@ export default function ModelStage({
 
   return (
     <Canvas
-      shadows
-      dpr={level === 'full' ? [1, 2] : [1, 1.5]}
+      shadows={!preview}
+      dpr={preview ? [1, 1] : level === 'full' ? [1, 2] : [1, 1.5]}
       frameloop={paused ? 'never' : 'always'}
       camera={{ position: [0, 0.9, 8], fov: 36 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
@@ -447,11 +449,11 @@ export default function ModelStage({
       ))}
 
       <group ref={shadow} position={[0, -1.45, 0]}>
-        <ContactShadows opacity={0.55} scale={9} blur={2.6} far={3} resolution={512} color="#000" />
+        {!preview && <ContactShadows opacity={0.55} scale={9} blur={2.6} far={3} resolution={512} color="#000" />}
       </group>
 
       <Suspense fallback={null}>
-        <Environment resolution={256}>
+        <Environment resolution={preview ? 64 : 256}>
           <Lightformer form="rect" intensity={3} position={[0, 4, 3]} scale={[6, 2, 1]} color={CREAM} />
           <Lightformer form="rect" intensity={2} position={[-4, 1, -2]} scale={[2, 4, 1]} color={RED} />
           <Lightformer form="rect" intensity={1.5} position={[4, 0, 2]} scale={[2, 4, 1]} color={BLUE} />
@@ -459,6 +461,7 @@ export default function ModelStage({
       </Suspense>
 
       <OrbitControls
+        enabled={!preview}
         ref={controls as never}
         makeDefault
         enablePan
