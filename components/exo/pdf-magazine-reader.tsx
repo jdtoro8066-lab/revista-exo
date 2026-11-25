@@ -30,7 +30,7 @@ declare global {
 }
 
 
-type PageTurn = { from: number; to: number; direction: number; previous: string; next: string }
+type PageTurn = { from: number; to: number; direction: number; previous: string; next: string; nextAspect: number; previousAspect: number }
 
 /**
  * Flexible paper approximation: the turning front is clipped by a curved edge
@@ -90,7 +90,7 @@ function CurlingSheet({ turn, onComplete }: { turn: PageTurn; onComplete: () => 
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
-        style={{ backgroundImage: `url("${turn.next}")`, backgroundSize: '100% 100%' }}
+        style={{ backgroundImage: `url("${turn.next}")`, backgroundSize: Math.abs(turn.nextAspect - turn.previousAspect) > 0.1 ? 'contain' : '100% 100%', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}
       />
       <motion.div
         aria-hidden="true"
@@ -229,17 +229,17 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
     busyRef.current = true
     try {
       const next = await renderPage(document, to)
-      setTurn({ from: pageNumber, to, direction: delta, previous: image, next: next.src })
-      setPageAspect(next.aspect)
+      setTurn({ from: pageNumber, to, direction: delta, previous: image, next: next.src, nextAspect: next.aspect, previousAspect: pageAspect })
     } catch {
       busyRef.current = false
     }
-  }, [document, image, pageNumber, renderPage])
+  }, [document, image, pageNumber, pageAspect, renderPage])
 
   const completeTurn = useCallback(() => {
     if (!turn) return
     setPageNumber(turn.to)
     setImage(turn.next)
+    setPageAspect(turn.nextAspect)
     setTurn(null)
     busyRef.current = false
   }, [turn])
