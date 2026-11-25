@@ -222,6 +222,7 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
               role="region"
               aria-label="Visor 3D interactivo"
               onPointerDown={() => setEngaged(true)}
+              onContextMenu={(event) => event.preventDefault()}
               onPointerLeave={() => setEngaged(false)}
               onWheel={() => {
                 if (zoomEnabled) return
@@ -295,7 +296,7 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
                       className="flex items-center gap-2 font-display text-[0.6rem] uppercase tracking-[0.3em] text-exo-cream/60"
                     >
                       <Move className="size-3.5" aria-hidden="true" />
-                      Arrastra para explorar
+                      {isCoarse ? "Un dedo: girar · Dos dedos: mover y ampliar" : "Clic izquierdo: girar · Derecho: mover"}
                     </motion.p>
                   ) : null}
                 </AnimatePresence>
