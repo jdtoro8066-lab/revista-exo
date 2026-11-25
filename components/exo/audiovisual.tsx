@@ -2,8 +2,8 @@
 
 import Image from 'next/image'
 import { useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'motion/react'
-import { Maximize2, Play } from 'lucide-react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { ChevronLeft, ChevronRight, Maximize2, Play } from 'lucide-react'
 import type { VideoProject } from '@/lib/content'
 import { toggleFullscreen } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
@@ -56,8 +56,26 @@ function Player({ video, playing, onPlay }: { video: VideoProject; playing: bool
 export function Audiovisual({ items }: { items: VideoProject[] }) {
   const [activeId, setActiveId] = useState(items[0]?.id)
   const [playing, setPlaying] = useState(false)
+  const reducedMotion = useReducedMotion() ?? false
   const frameRef = useRef<HTMLDivElement>(null)
+  const swipeStart = useRef<number | null>(null)
   const active = items.find((v) => v.id === activeId) ?? items[0]
+  const activeIndex = Math.max(0, items.findIndex((v) => v.id === active.id))
+  const selectVideo = (id: string) => {
+    if (activeId === id) return
+    setActiveId(id)
+    setPlaying(false)
+  }
+  const stepVideo = (direction: number) => {
+    if (!items.length) return
+    selectVideo(items[(activeIndex + direction + items.length) % items.length].id)
+  }
+  const orbitPositions = [
+    { x: 0, y: -105, rotate: -4, scale: 1.09, opacity: 1, zIndex: 4 },
+    { x: 112, y: 1, rotate: 9, scale: 0.87, opacity: 0.78, zIndex: 3 },
+    { x: 0, y: 106, rotate: 4, scale: 0.82, opacity: 0.56, zIndex: 1 },
+    { x: -112, y: 1, rotate: -9, scale: 0.87, opacity: 0.78, zIndex: 2 },
+  ]
 
   return (
     <section id="audiovisual" aria-labelledby="audiovisual-title" className="relative overflow-hidden bg-exo-deep pb-24 pt-10 md:pb-36">
@@ -67,26 +85,28 @@ export function Audiovisual({ items }: { items: VideoProject[] }) {
           <SectionHeading
             eyebrow="Movimiento"
             title="Audiovisual"
-            description="Cortometrajes, motion graphics y procesos creativos. Ningún video se reproduce con sonido sin tu permiso."
+            description="Una órbita de relatos en movimiento. Elige una pieza del showreel y explora sus procesos, cortometrajes y animaciones."
           />
         </div>
 
         <div className="mt-14 grid grid-cols-1 gap-8 lg:grid-cols-12">
           <motion.div
-            initial={{ opacity: 0, scale: 0.96 }}
-            whileInView={{ opacity: 1, scale: 1 }}
+            initial={reducedMotion ? false : { opacity: 0, y: 40, rotateY: -5, scale: 0.96 }}
+            whileInView={{ opacity: 1, y: 0, rotateY: 0, scale: 1 }}
             viewport={{ once: true, margin: '-100px' }}
-            transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: reducedMotion ? 0 : 1.05, ease: [0.22, 1, 0.36, 1] }}
+            style={{ transformPerspective: 1300 }}
             className="lg:col-span-8"
           >
-            <div ref={frameRef} className="relative aspect-video overflow-hidden bg-black">
+            <div ref={frameRef} className="relative aspect-video overflow-hidden border border-exo-cream/15 bg-black shadow-[0_32px_90px_-30px_rgba(0,0,0,0.85)]">
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 border-[10px] border-exo-deep/20" />
               <AnimatePresence mode="wait">
                 <motion.div
                   key={active.id + String(playing)}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.5 }}
+                  initial={reducedMotion ? false : { opacity: 0, scale: 0.93, rotateZ: -1.5, filter: 'blur(10px)' }}
+                  animate={{ opacity: 1, scale: 1, rotateZ: 0, filter: 'blur(0px)' }}
+                  exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 1.05, filter: 'blur(8px)' }}
+                  transition={{ duration: reducedMotion ? 0 : 0.65, ease: [0.22, 1, 0.36, 1] }}
                   className="absolute inset-0"
                 >
                   <Player video={active} playing={playing} onPlay={() => setPlaying(true)} />
@@ -113,42 +133,105 @@ export function Audiovisual({ items }: { items: VideoProject[] }) {
             </div>
           </motion.div>
 
-          <ol className="flex flex-col gap-3 lg:col-span-4" aria-label="Proyectos audiovisuales">
-            {items.map((video, i) => {
-              const isActive = video.id === active.id
-              return (
-                <motion.li
-                  key={video.id}
-                  initial={{ opacity: 0, x: 30 }}
-                  whileInView={{ opacity: 1, x: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.7, delay: i * 0.12 }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveId(video.id)
-                      setPlaying(false)
-                    }}
-                    aria-current={isActive ? 'true' : undefined}
-                    className={cn(
-                      'group flex w-full items-center gap-4 border p-3 text-left transition-colors',
-                      isActive ? 'border-exo-red bg-exo-blue/40' : 'border-exo-cream/10 hover:border-exo-cream/40',
-                    )}
-                  >
-                    <span className="relative aspect-video w-28 shrink-0 overflow-hidden">
-                      <Image src={video.thumbnail} alt="" fill sizes="112px" className="object-cover transition-transform duration-700 group-hover:scale-105" />
-                    </span>
-                    <span className="flex min-w-0 flex-col gap-1">
-                      <span className="font-display text-[0.65rem] uppercase tracking-[0.25em] text-exo-red">{video.category}</span>
-                      <span className="truncate font-display text-sm font-semibold uppercase text-exo-cream">{video.title}</span>
-                      <span className="text-xs text-exo-cream/50">{video.duration}</span>
-                    </span>
-                  </button>
-                </motion.li>
-              )
-            })}
-          </ol>
+          <div className="relative flex flex-col items-center justify-center gap-4 lg:col-span-4" aria-label="Showreel orbital de proyectos audiovisuales">
+            <motion.div
+              initial={reducedMotion ? false : { opacity: 0, scale: 0.8, rotate: -12 }}
+              whileInView={{ opacity: 1, scale: 1, rotate: 0 }}
+              viewport={{ once: true, margin: '-80px' }}
+              transition={{ duration: reducedMotion ? 0 : 1.05, ease: [0.22, 1, 0.36, 1] }}
+              className="relative h-[370px] w-full max-w-[370px] touch-pan-y sm:h-[400px]"
+              onTouchStart={(event) => { swipeStart.current = event.touches[0]?.clientX ?? null }}
+              onTouchEnd={(event) => {
+                if (swipeStart.current === null) return
+                const dx = event.changedTouches[0]?.clientX - swipeStart.current
+                swipeStart.current = null
+                if (dx !== undefined && Math.abs(dx) > 55) stepVideo(dx < 0 ? 1 : -1)
+              }}
+            >
+              <motion.div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-[13%] rounded-full border border-dashed border-exo-cream/25"
+                animate={reducedMotion ? undefined : { rotate: 360 }}
+                transition={{ duration: 65, ease: 'linear', repeat: Infinity }}
+              />
+              <div aria-hidden="true" className="pointer-events-none absolute inset-[23%] rounded-full border border-exo-red/20" />
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-[48%] top-[22%] bottom-[22%] w-px rotate-45 bg-gradient-to-b from-transparent via-exo-cream/10 to-transparent" />
+              <motion.div
+                aria-hidden="true"
+                animate={reducedMotion ? undefined : { scale: [1, 1.07, 1], opacity: [0.55, 0.9, 0.55] }}
+                transition={{ duration: 3.4, ease: 'easeInOut', repeat: Infinity }}
+                className="pointer-events-none absolute left-1/2 top-1/2 flex size-20 -translate-x-1/2 -translate-y-1/2 rotate-45 items-center justify-center border border-exo-red/60 bg-exo-deep shadow-[0_0_65px_rgba(255,53,40,0.12)]"
+              >
+                <span className="-rotate-45 font-display text-[0.63rem] font-semibold uppercase tracking-[0.27em] text-exo-cream">EXO</span>
+              </motion.div>
+              <ol className="absolute inset-0" aria-label="Seleccionar video de la órbita">
+                {items.map((video, i) => {
+                  const position = orbitPositions[(i - activeIndex + items.length) % items.length] ?? orbitPositions[2]
+                  const isActive = video.id === active.id
+                  return (
+                    <li key={video.id} className="absolute left-1/2 top-1/2">
+                      <motion.button
+                        type="button"
+                        aria-label={`Seleccionar ${video.title}`}
+                        aria-current={isActive ? 'true' : undefined}
+                        onClick={() => selectVideo(video.id)}
+                        initial={false}
+                        animate={{
+                          x: position.x,
+                          y: position.y,
+                          rotate: reducedMotion ? 0 : position.rotate,
+                          scale: position.scale,
+                          opacity: position.opacity,
+                        }}
+                        transition={{ duration: reducedMotion ? 0 : 0.85, ease: [0.22, 1, 0.36, 1] }}
+                        style={{ zIndex: position.zIndex, marginLeft: -79, marginTop: -52 }}
+                        className={cn(
+                          'group relative block h-[104px] w-[158px] overflow-hidden border bg-exo-deep shadow-[0_15px_30px_rgba(0,0,0,0.45)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-exo-cream',
+                          isActive ? 'border-exo-red' : 'border-exo-cream/30 hover:border-exo-cream',
+                        )}
+                      >
+                        <Image
+                          src={video.thumbnail}
+                          alt=""
+                          fill
+                          sizes="158px"
+                          className="object-cover transition-transform duration-700 group-hover:scale-110"
+                        />
+                        <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-exo-deep via-exo-deep/20 to-transparent" />
+                        <span className="absolute inset-x-2 bottom-2 line-clamp-2 font-display text-[0.65rem] font-semibold uppercase leading-tight tracking-[0.08em] text-exo-cream">{video.title}</span>
+                        {isActive ? <span aria-hidden="true" className="absolute right-2 top-2 size-2 rotate-45 bg-exo-red" /> : null}
+                      </motion.button>
+                    </li>
+                  )
+                })}
+              </ol>
+            </motion.div>
+            <div className="flex w-full max-w-[370px] items-center justify-between gap-3 border-t border-exo-cream/15 pt-4">
+              <button
+                type="button"
+                onClick={() => stepVideo(-1)}
+                aria-label="Video anterior"
+                className="flex size-11 shrink-0 items-center justify-center border border-exo-cream/30 text-exo-cream transition-colors hover:border-exo-red hover:bg-exo-red focus-visible:outline-2 focus-visible:outline-exo-cream"
+              >
+                <ChevronLeft className="size-5" />
+              </button>
+              <div className="min-w-0 text-center">
+                <p className="font-display text-[0.6rem] uppercase tracking-[0.3em] text-exo-red">Órbita audiovisual</p>
+                <p className="mt-1 font-display text-sm uppercase tracking-wide text-exo-cream">{String(activeIndex + 1).padStart(2, '0')} / {String(items.length).padStart(2, '0')}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => stepVideo(1)}
+                aria-label="Siguiente video"
+                className="flex size-11 shrink-0 items-center justify-center border border-exo-cream/30 text-exo-cream transition-colors hover:border-exo-red hover:bg-exo-red focus-visible:outline-2 focus-visible:outline-exo-cream"
+              >
+                <ChevronRight className="size-5" />
+              </button>
+            </div>
+            <p className="max-w-[370px] text-center text-xs leading-relaxed text-exo-cream/45">
+              Selecciona una miniatura o usa las flechas. En móvil, desliza horizontalmente para recorrer la órbita.
+            </p>
+          </div>
         </div>
       </div>
     </section>
