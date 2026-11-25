@@ -10,11 +10,12 @@ import { cn } from '@/lib/utils'
 import { CornerKnot, SectionHeading } from './ornaments'
 
 const layout = [
-  'md:col-span-8 md:row-span-2',
-  'md:col-span-4 md:row-span-3',
-  'md:col-span-4 md:row-span-2',
-  'md:col-span-4 md:row-span-2 md:mt-16',
-  'md:col-span-4 md:row-span-3 md:-mt-24',
+  'md:col-span-4',
+  'md:col-span-4',
+  'md:col-span-4',
+  'md:col-span-4',
+  'md:col-span-4',
+  'md:col-span-4',
 ]
 
 function GalleryItem({ item, index, onOpen }: { item: Illustration; index: number; onOpen: () => void }) {
@@ -32,14 +33,14 @@ function GalleryItem({ item, index, onOpen }: { item: Illustration; index: numbe
       className={cn('group', layout[index % layout.length])}
     >
       <button type="button" onClick={onOpen} className="block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-exo-red">
-        <div className="relative overflow-hidden bg-exo-blue" style={{ aspectRatio: `${item.width} / ${item.height}` }}>
+        <div className="relative overflow-hidden bg-exo-blue/30" style={{ aspectRatio: `${item.width} / ${item.height}` }}>
           <motion.div layoutId={`ill-${item.id}`} className="absolute inset-0">
             <Image
               src={item.src}
               alt={item.title}
               fill
               sizes="(min-width: 768px) 60vw, 100vw"
-              className="object-cover transition-transform duration-[1.4s] ease-out group-hover:scale-[1.04]"
+              className="object-contain transition-transform duration-[1.4s] ease-out group-hover:scale-[1.04]"
             />
           </motion.div>
           <span aria-hidden="true" className="absolute left-4 top-4 size-3 rotate-45 bg-exo-red opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
@@ -81,7 +82,7 @@ export function IllustrationsGallery({ items }: { items: Illustration[] }) {
           <SectionHeading
             eyebrow="Galería"
             title="Ilustraciones"
-            description="Criaturas, héroes y paisajes del relato eslavo. Cada obra se presenta en su proporción original."
+            description="Seis ilustraciones originales de EXO: personajes y criaturas del folclore eslavo, presentadas sin recortes y en sus proporciones originales."
           />
         </div>
 
