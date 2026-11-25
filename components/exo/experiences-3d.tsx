@@ -213,6 +213,7 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
               ref={stageRef}
               role="region"
               aria-label="Visor 3D interactivo"
+              onContextMenu={(event) => event.preventDefault()}
               className="relative aspect-[4/5] overflow-hidden border border-exo-cream/10 bg-[radial-gradient(circle_at_50%_42%,#0a5f8f_0%,#062D4B_62%)] sm:aspect-[4/3] md:aspect-[16/11] [&:fullscreen]:aspect-auto"
             >
               {mountStage ? (
@@ -269,7 +270,7 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
                       className="flex items-center gap-2 font-display text-[0.6rem] uppercase tracking-[0.3em] text-exo-cream/60"
                     >
                       <Move className="size-3.5" aria-hidden="true" />
-                      Arrastra para girar · Usa la rueda para acercar o alejar
+                      Clic izquierdo: girar · Clic derecho: mover · Rueda: zoom
                     </motion.p>
                   ) : null}
                 </AnimatePresence>
