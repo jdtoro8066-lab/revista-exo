@@ -135,6 +135,7 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
   const handleRef = useRef<StageHandle | null>(null)
   const previewHandleRef = useRef<StageHandle | null>(null)
   const swipeStart = useRef<number | null>(null)
+  const swipeConsumed = useRef(false)
   const wheelTimer = useRef<number | undefined>(undefined)
 
   const [activeKey, setActiveKey] = useState(items[0].id)
@@ -283,7 +284,10 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
                         swipeStart.current = null
                         if (startX === null) return
                         const moved = event.changedTouches[0]?.clientX - startX
-                        if (moved !== undefined && Math.abs(moved) > 45) selectRelative(moved < 0 ? 1 : -1)
+                        if (moved !== undefined && Math.abs(moved) > 45) {
+                          swipeConsumed.current = true
+                          selectRelative(moved < 0 ? 1 : -1)
+                        }
                       }}
                     >
                       <div className="pointer-events-none absolute inset-0">
@@ -308,7 +312,13 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
                         type="button"
                         className="absolute inset-0 cursor-pointer focus-visible:outline-4 focus-visible:outline-offset-[-4px] focus-visible:outline-exo-cream"
                         aria-label={'Traer al frente: ' + (neighbor.model?.title ?? uploaded?.name ?? 'modelo 3D')}
-                        onClick={() => select(neighbor.key)}
+                        onClick={() => {
+                          if (swipeConsumed.current) {
+                            swipeConsumed.current = false
+                            return
+                          }
+                          select(neighbor.key)
+                        }}
                       />
                     </motion.div>
                   )}
