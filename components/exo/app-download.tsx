@@ -1,4 +1,4 @@
-import { ArrowDownToLine, CheckCircle2, Clock3, Download, ExternalLink, QrCode, ShieldCheck, Smartphone } from 'lucide-react'
+import { CheckCircle2, Clock3, Download, ExternalLink, QrCode, ShieldCheck, Smartphone } from 'lucide-react'
 
 const configuredUrl = process.env.NEXT_PUBLIC_EXO_APK_URL?.trim() ?? ''
 // Only publish a real download once its URL has been explicitly configured.
