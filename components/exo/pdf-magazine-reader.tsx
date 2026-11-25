@@ -210,7 +210,9 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
     if (cached) return cached
     const page = await pdf.getPage(number)
     const original = page.getViewport({ scale: 1 })
-    const viewport = page.getViewport({ scale: 1600 / original.width })
+    // Smaller canvases save memory and decode time on mobile devices.
+    const targetWidth = window.innerWidth < 640 ? 1100 : 1600
+    const viewport = page.getViewport({ scale: targetWidth / original.width })
     const canvas = window.document.createElement('canvas')
     canvas.width = Math.ceil(viewport.width)
     canvas.height = Math.ceil(viewport.height)
@@ -219,6 +221,12 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
     await page.render({ canvasContext: context, viewport }).promise
     const result = { src: canvas.toDataURL('image/jpeg', 0.89), aspect: original.width / original.height }
     pageCache.current.set(number, result)
+    // Keep only recently visited sheets rather than retaining a 25-page
+    // PDF's worth of high-resolution canvas images on a phone.
+    if (pageCache.current.size > 7) {
+      const oldest = pageCache.current.keys().next().value
+      if (oldest !== undefined) pageCache.current.delete(oldest)
+    }
     return result
   }, [])
 
@@ -317,7 +325,9 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
     const x = event.clientX - rect.left
     const relativeX = x / rect.width
     // Only outer 30% edges act as grab handles; the book itself never drags.
-    const direction = relativeX >= 0.70 ? 1 : relativeX <= 0.30 ? -1 : 0
+    // Bigger corner grab zones on touch screens, without changing desktop.
+    const grabWidth = event.pointerType === 'touch' ? 0.40 : 0.30
+    const direction = relativeX >= 1 - grabWidth ? 1 : relativeX <= grabWidth ? -1 : 0
     if (!direction || pageNumber + direction < 1 || pageNumber + direction > document.numPages) return
     gestureRef.current = { id: event.pointerId, startX: event.clientX, width: rect.width, direction, progress: 0, released: false }
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -357,30 +367,30 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
   }
 
   return (
-    <section id="revista" aria-labelledby="revista-title" className="relative overflow-hidden bg-exo-blue py-24 md:py-32">
+    <section id="revista" aria-labelledby="revista-title" className="relative overflow-hidden bg-exo-blue py-14 sm:py-20 md:py-32">
       <div aria-hidden="true" className="exo-texture absolute inset-0 opacity-70" />
-      <div className="relative mx-auto max-w-7xl px-5 md:px-8">
+      <div className="relative mx-auto max-w-7xl px-3 sm:px-5 md:px-8">
         <div id="revista-title">
           <SectionHeading
             eyebrow={`${issue.number} — ${issue.country}`}
             title="La revista"
-            description="Sujeta una esquina de la hoja y arrástrala: controla el doblez mientras mantienes presionado. Suelta para pasarla o devolverla a su lugar."
+            description="Lee la edición completa de EXO. Sujeta una esquina y arrastra para doblar la hoja, o usa las flechas para navegar."
           />
         </div>
-        <div ref={frameRef} className="mt-14 overflow-hidden border border-exo-cream/15 bg-exo-deep p-3 sm:p-6 [&:fullscreen]:flex [&:fullscreen]:flex-col [&:fullscreen]:justify-center">
-          <div className={cn('relative flex min-h-[340px] items-center justify-center overflow-auto', fullscreen ? 'flex-1' : 'h-[min(75vh,720px)]')}>
+        <div ref={frameRef} className="mt-8 min-w-0 overflow-hidden border border-exo-cream/15 bg-exo-deep p-2 sm:mt-12 sm:p-4 md:mt-14 md:p-6 [&:fullscreen]:flex [&:fullscreen]:flex-col [&:fullscreen]:justify-center [&:fullscreen]:overflow-auto">
+          <div className={cn('relative flex min-w-0 items-center justify-center overflow-auto', fullscreen ? 'min-h-0 flex-1' : 'min-h-0 py-2 sm:h-[min(75vh,720px)] sm:min-h-[340px]')}>
             <div
-              className="relative flex h-full w-full items-center justify-center"
+              className="relative flex w-full items-center justify-center"
               style={{ perspective: 1800 }}
             >
               {image ? (
                 <div
-                  className={cn('relative h-full max-w-full cursor-grab touch-pan-y select-none shadow-2xl active:cursor-grabbing', zoom && 'scale-125')}
+                  className={cn('relative w-full max-w-full shrink-0 cursor-grab touch-pan-y select-none shadow-2xl active:cursor-grabbing', zoom && 'scale-125')}
                   onPointerDown={onPagePointerDown}
                   onPointerMove={onPagePointerMove}
                   onPointerUp={(event) => releasePage(event)}
                   onPointerCancel={(event) => releasePage(event, true)}
-                  style={{ aspectRatio: bookAspect, transformStyle: 'preserve-3d' }}
+                  style={{ aspectRatio: bookAspect, maxWidth: `calc(min(68vh, 680px) * ${bookAspect})`, transformStyle: 'preserve-3d' }}
                 >
                   <div
                     className="absolute inset-0"
@@ -399,19 +409,19 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
             </div>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-exo-cream">
-            <div className="flex items-center gap-3">
-              <button type="button" aria-label="Página anterior" disabled={pageNumber === 1 || !document} onClick={() => void goAutomatically(-1)} className="border border-exo-cream/30 p-3 disabled:opacity-30"><ChevronLeft className="size-5" /></button>
-              <span aria-live="polite" className="font-display text-xs uppercase tracking-widest">Pliego {pageNumber} / {document?.numPages ?? 25}</span>
-              <button type="button" aria-label="Página siguiente" disabled={!document || pageNumber === document.numPages} onClick={() => void goAutomatically(1)} className="border border-exo-cream/30 p-3 disabled:opacity-30"><ChevronRight className="size-5" /></button>
+          <div className="mt-4 flex flex-col items-center gap-3 text-exo-cream sm:flex-row sm:flex-wrap sm:justify-between">
+            <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start sm:gap-3">
+              <button type="button" aria-label="Página anterior" disabled={pageNumber === 1 || !document} onClick={() => void goAutomatically(-1)} className="flex size-11 shrink-0 items-center justify-center border border-exo-cream/30 disabled:opacity-30"><ChevronLeft className="size-5" /></button>
+              <span aria-live="polite" className="min-w-0 text-center font-display text-[0.68rem] uppercase tracking-wider sm:text-xs sm:tracking-widest">Pliego {pageNumber} / {document?.numPages ?? 25}</span>
+              <button type="button" aria-label="Página siguiente" disabled={!document || pageNumber === document.numPages} onClick={() => void goAutomatically(1)} className="flex size-11 shrink-0 items-center justify-center border border-exo-cream/30 disabled:opacity-30"><ChevronRight className="size-5" /></button>
             </div>
-            <div className="flex items-center gap-2">
-              <button type="button" aria-label={zoom ? 'Reducir' : 'Ampliar'} onClick={() => setZoom((value) => !value)} className="border border-exo-cream/30 p-3">{zoom ? <ZoomOut className="size-5" /> : <ZoomIn className="size-5" />}</button>
-              <button type="button" aria-label={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'} onClick={() => { if (fullscreen) void window.document.exitFullscreen(); else void frameRef.current?.requestFullscreen() }} className="border border-exo-cream/30 p-3">{fullscreen ? <Minimize2 className="size-5" /> : <Maximize2 className="size-5" />}</button>
-              <a href={PDF_URL} download="Revista EXO.pdf" className="inline-flex items-center gap-2 border border-exo-cream/30 p-3 font-display text-xs uppercase tracking-wider"><Download className="size-5" /><span className="hidden sm:inline">Descargar PDF</span></a>
+            <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-start">
+              <button type="button" aria-label={zoom ? 'Reducir' : 'Ampliar'} onClick={() => setZoom((value) => !value)} className="flex size-11 items-center justify-center border border-exo-cream/30">{zoom ? <ZoomOut className="size-5" /> : <ZoomIn className="size-5" />}</button>
+              <button type="button" aria-label={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'} onClick={() => { if (fullscreen) void window.document.exitFullscreen(); else void frameRef.current?.requestFullscreen() }} className="flex size-11 items-center justify-center border border-exo-cream/30">{fullscreen ? <Minimize2 className="size-5" /> : <Maximize2 className="size-5" />}</button>
+              <a href={PDF_URL} download="Revista EXO.pdf" className="inline-flex min-h-11 items-center justify-center gap-2 border border-exo-cream/30 px-3 py-2 font-display text-xs uppercase tracking-wider"><Download className="size-5" /><span>Descargar PDF</span></a>
             </div>
           </div>
-          <p className="mt-3 text-center text-xs text-exo-cream/50">Arrastra desde la esquina derecha para avanzar o desde la izquierda para retroceder. Suelta para pasar o devolver la hoja.</p>
+          <p className="mx-auto mt-4 max-w-lg px-1 text-center text-xs leading-relaxed text-exo-cream/60">En el móvil, desliza desde una esquina para pasar de hoja o usa las flechas. También puedes ampliar y abrir en pantalla completa.</p>
         </div>
       </div>
     </section>
