@@ -349,16 +349,16 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
         <div ref={frameRef} className="mt-14 overflow-hidden border border-exo-cream/15 bg-exo-deep p-3 sm:p-6 [&:fullscreen]:flex [&:fullscreen]:flex-col [&:fullscreen]:justify-center">
           <div className={cn('relative flex min-h-[340px] items-center justify-center overflow-auto', fullscreen ? 'flex-1' : 'h-[min(75vh,720px)]')}>
             <div
-              className="relative flex h-full w-full cursor-default items-center justify-center touch-pan-y"
-              onPointerDown={onPagePointerDown}
-              onPointerMove={onPagePointerMove}
-              onPointerUp={(event) => releasePage(event)}
-              onPointerCancel={(event) => releasePage(event, true)}
+              className="relative flex h-full w-full items-center justify-center"
               style={{ perspective: 1800 }}
             >
               {image ? (
                 <div
-                  className={cn('relative h-full max-w-full select-none shadow-2xl', zoom && 'scale-125')}
+                  className={cn('relative h-full max-w-full cursor-grab touch-pan-y select-none shadow-2xl active:cursor-grabbing', zoom && 'scale-125')}
+                  onPointerDown={onPagePointerDown}
+                  onPointerMove={onPagePointerMove}
+                  onPointerUp={(event) => releasePage(event)}
+                  onPointerCancel={(event) => releasePage(event, true)}
                   style={{ aspectRatio: pageAspect, transformStyle: 'preserve-3d' }}
                 >
                   <div
