@@ -287,6 +287,7 @@ export const navItems = [
   { id: 'ilustraciones', label: 'Ilustraciones' },
   { id: 'telar', label: 'El telar' },
   { id: 'observatorio', label: 'Estrellas' },
+  { id: 'videojuego', label: 'Videojuego' },
   { id: 'audiovisual', label: 'Audiovisual' },
   { id: 'experiencias-3d', label: '3D' },
   { id: 'proyectos', label: 'Proyectos' },
