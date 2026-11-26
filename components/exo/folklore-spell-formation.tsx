@@ -80,10 +80,33 @@ function MagicStamp({ color }: { color: string }) {
 export function FolkloreSpellFormation({ characters }: { characters: Illustration[] }) {
   const reduced = useReducedMotion() ?? false
   const [pattern, setPattern] = useState(0)
+  const [draftName, setDraftName] = useState('')
+  const [spellName, setSpellName] = useState('EXO')
   const [playing, setPlaying] = useState(true)
   const [inView, setInView] = useState(false)
   const sceneRef = useRef<HTMLDivElement>(null)
   const selection = patterns[pattern]
+  const personalized = spellName !== 'EXO'
+  const beamTargets: Point[] = personalized
+    ? [[322,255],[500,226],[678,255],[322,368],[500,388],[678,368]]
+    : selection.sources
+  const renderedFontSize = spellName.length <= 4 ? 178 : spellName.length <= 8 ? 135 : 100
+
+  const castName = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const name = Array.from(draftName.trim().replace(/\\s+/g, ' ')).slice(0, 16).join('').toLocaleUpperCase('es')
+    if (!name) return
+    setSpellName(name)
+    setPattern(0)
+    setPlaying(false)
+  }
+
+  const resetSpell = () => {
+    setSpellName('EXO')
+    setDraftName('')
+    setPattern(0)
+    setPlaying(true)
+  }
 
   useEffect(() => {
     const element = sceneRef.current
@@ -96,10 +119,10 @@ export function FolkloreSpellFormation({ characters }: { characters: Illustratio
   }, [])
 
   useEffect(() => {
-    if (!inView || !playing || reduced) return
+    if (!inView || !playing || reduced || personalized) return
     const timer = window.setInterval(() => setPattern(value => (value + 1) % patterns.length), 11000)
     return () => window.clearInterval(timer)
-  }, [inView, playing, reduced])
+  }, [inView, playing, reduced, personalized])
 
   const changePattern = (index: number) => {
     setPattern(index)
@@ -113,7 +136,7 @@ export function FolkloreSpellFormation({ characters }: { characters: Illustratio
           <Sparkles aria-hidden="true" className="size-5 text-[#F7C55D]" />
           <div>
             <p className="font-display text-xs font-semibold uppercase tracking-[0.16em] sm:text-sm">El hechizo de los seis</p>
-            <p className="text-[10px] text-[#F6ECD3]/65 sm:text-xs">Los personajes dibujan EXO con rayos mágicos</p>
+            <p className="text-[10px] text-[#F6ECD3]/65 sm:text-xs">Los personajes forman EXO o tu nombre con rayos mágicos</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Elegir formación mágica">
@@ -135,8 +158,31 @@ export function FolkloreSpellFormation({ characters }: { characters: Illustratio
         </div>
       </div>
 
+      <form onSubmit={castName} className="relative z-40 flex flex-wrap items-end gap-3 border-b border-[#F7C55D]/30 bg-[#0B2B43] px-3 py-4 sm:px-6">
+        <label htmlFor="exo-magic-name" className="flex min-w-[170px] flex-1 flex-col gap-1.5">
+          <span className="font-display text-[11px] font-semibold uppercase tracking-[0.16em] text-[#F7C55D]">Escribe tu nombre para invocar el hechizo</span>
+          <input id="exo-magic-name" type="text" autoComplete="off" maxLength={16}
+            placeholder="Tu nombre" value={draftName}
+            onChange={(event) => setDraftName(event.target.value)}
+            aria-describedby="exo-magic-name-help"
+            className="h-11 w-full min-w-0 border border-[#F6ECD3]/50 bg-[#071e37] px-3 text-sm text-[#F6ECD3] outline-none placeholder:text-[#F6ECD3]/45 focus:border-[#F7C55D] focus-visible:ring-2 focus-visible:ring-[#F7C55D]/30" />
+        </label>
+        <button type="submit" disabled={!draftName.trim()} className="inline-flex min-h-11 items-center justify-center gap-2 border border-[#F7C55D] bg-[#F7C55D] px-4 font-display text-[11px] font-semibold uppercase tracking-wider text-[#071e37] transition-colors hover:bg-[#F6ECD3] disabled:cursor-not-allowed disabled:opacity-40">
+          <Sparkles className="size-4" aria-hidden="true" /> Lanzar hechizo
+        </button>
+        {personalized && (
+          <button type="button" onClick={resetSpell}
+            className="min-h-11 border border-[#F6ECD3]/40 px-3 font-display text-[11px] uppercase tracking-wider text-[#F6ECD3] transition-colors hover:bg-white/10">
+            Volver a EXO
+          </button>
+        )}
+        <p id="exo-magic-name-help" className="w-full text-[11px] text-[#F6ECD3]/65">
+          Hasta 16 caracteres. Tu nombre solo se usa para dibujar este hechizo en tu pantalla.
+        </p>
+      </form>
+
       <div className="relative h-[390px] w-full overflow-hidden sm:h-[510px] lg:h-[570px]"
-        role="img" aria-label="Seis personajes forman el nombre EXO con rayos mágicos de colores y ornamentos rusos">
+        role="img" aria-label={"Seis personajes forman " + spellName + " con rayos mágicos y ornamentos rusos"}>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_48%,rgba(29,107,143,0.7),transparent_55%),linear-gradient(180deg,#071e37_0%,#134355_65%,#071e37_100%)]" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-15"
           style={{ backgroundImage: 'url(/textures/exo-folklore.png)', backgroundRepeat: 'repeat', backgroundSize: '165px 185px' }} />
@@ -158,20 +204,20 @@ export function FolkloreSpellFormation({ characters }: { characters: Illustratio
             <g key={character.id}>
               <motion.line
                 animate={{ x1: selection.positions[i][0], y1: selection.positions[i][1],
-                  x2: selection.sources[i][0], y2: selection.sources[i][1] }}
+                  x2: beamTargets[i][0], y2: beamTargets[i][1] }}
                 transition={{ duration: reduced ? 0 : 1.7, ease: 'easeInOut' }}
                 stroke={selection.color} strokeWidth="16" strokeOpacity="0.55"
                 filter="url(#exo-ritual-glow)" />
               <motion.line
                 animate={{ x1: selection.positions[i][0], y1: selection.positions[i][1],
-                  x2: selection.sources[i][0], y2: selection.sources[i][1] }}
+                  x2: beamTargets[i][0], y2: beamTargets[i][1] }}
                 transition={{ duration: reduced ? 0 : 1.7, ease: 'easeInOut' }}
                 stroke={selection.color} strokeWidth="3.5" strokeOpacity="0.95" strokeLinecap="round"
                 strokeDasharray="7 11" >
                 {!reduced && <animate attributeName="stroke-dashoffset" from="0" to="-36" dur="1.2s" repeatCount="indefinite" />}
               </motion.line>
               <motion.circle
-                animate={{ cx: selection.sources[i][0], cy: selection.sources[i][1] }}
+                animate={{ cx: beamTargets[i][0], cy: beamTargets[i][1] }}
                 transition={{ duration: reduced ? 0 : 1.7, ease: 'easeInOut' }}
                 r="6" fill="#FFFFFF" stroke={selection.color} strokeWidth="4" />
             </g>
@@ -179,7 +225,7 @@ export function FolkloreSpellFormation({ characters }: { characters: Illustratio
         </svg>
 
         <AnimatePresence mode="sync">
-          <motion.svg key={pattern} aria-hidden="true" viewBox="0 0 1000 600"
+          <motion.svg key={pattern + '-' + spellName} aria-hidden="true" viewBox="0 0 1000 600"
             preserveAspectRatio="none" className="pointer-events-none absolute inset-0 z-20 h-full w-full"
             initial={{ opacity: 0, scale: reduced ? 1 : 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -190,7 +236,7 @@ export function FolkloreSpellFormation({ characters }: { characters: Illustratio
                 <feGaussianBlur stdDeviation="7" />
               </filter>
             </defs>
-            {selection.outlines.map((d, index) => (
+            {!personalized && selection.outlines.map((d, index) => (
               <g key={index}>
                 <path d={d} fill="none" stroke={selection.color} strokeWidth="16"
                   strokeLinejoin="round" opacity="0.58" filter={'url(#exo-motif-blur-' + pattern + ')'} />
@@ -201,6 +247,27 @@ export function FolkloreSpellFormation({ characters }: { characters: Illustratio
                   transition={{ duration: reduced ? 0 : 2.6, delay: reduced ? 0 : index * 0.14, ease: 'easeInOut' }} />
               </g>
             ))}
+            {personalized && (
+              <g>
+                <text x="500" y="352" textAnchor="middle" dominantBaseline="middle"
+                  fontFamily="Georgia, serif" fontWeight="900" fontSize={renderedFontSize}
+                  textLength={spellName.length > 5 ? 590 : undefined}
+                  lengthAdjust="spacingAndGlyphs" fill="none" stroke={selection.color}
+                  strokeWidth="17" opacity="0.75" filter={'url(#exo-motif-blur-' + pattern + ')'}>
+                  {spellName}
+                </text>
+                <motion.text x="500" y="352" textAnchor="middle" dominantBaseline="middle"
+                  fontFamily="Georgia, serif" fontWeight="900" fontSize={renderedFontSize}
+                  textLength={spellName.length > 5 ? 590 : undefined}
+                  lengthAdjust="spacingAndGlyphs"
+                  fill="#FFF6DD" fillOpacity="0.09" stroke={selection.color} strokeWidth="3.5"
+                  paintOrder="stroke"
+                  initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+                  transition={{ duration: reduced ? 0 : 1.8 }}>
+                  {spellName}
+                </motion.text>
+              </g>
+            )}
             {selection.glyphs.map(({ x, y }, i) => (
               <g key={i} transform={'translate(' + x + ' ' + y + ')'}>
                 <path d="M0 -17 L12 0 L0 17 L-12 0 Z" fill="none"
@@ -234,8 +301,8 @@ export function FolkloreSpellFormation({ characters }: { characters: Illustratio
       <div className="flex items-center justify-center gap-3 border-t border-[#F7C55D]/25 bg-[#071e37] px-4 py-3 text-center">
         <MagicStamp color={selection.color} />
         <p aria-live="polite" className="max-w-2xl text-xs leading-relaxed text-[#F6ECD3]/90 sm:text-sm">
-          <strong style={{ color: selection.color }}>{selection.name}.</strong> {selection.story}
-          <span className="mt-1 block text-[#F6ECD3]/60">Elige otro color del hechizo. Los rayos permanecen encendidos mientras las letras EXO brillan.</span>
+          <strong style={{ color: selection.color }}>{personalized ? 'Hechizo de ' + spellName : selection.name}.</strong> {personalized ? 'Los seis personajes proyectan sus rayos para escribir tu nombre con magia.' : selection.story}
+          <span className="mt-1 block text-[#F6ECD3]/60">Elige otro color del hechizo. Los rayos permanecen encendidos mientras las letras brillan.</span>
         </p>
       </div>
     </div>
