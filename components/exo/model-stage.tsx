@@ -147,6 +147,14 @@ function Egg() {
   )
 }
 
+/**
+ * Start loading a single GLB before the visitor selects it. useGLTF caches
+ * the decoded scene for the viewer, without changing the original face detail.
+ */
+export function preloadExoModel(url: string) {
+  useGLTF.preload(url)
+}
+
 function UploadedModel({ url }: { url: string }) {
   const { scene } = useGLTF(url)
   const gl = useThree((state) => state.gl)
@@ -382,7 +390,7 @@ export default function ModelStage({
       dpr={Math.min(dpr, level === 'full' ? 1.5 : 1.15)}
       frameloop={paused ? 'never' : 'always'}
       camera={{ position: [0, 1.1, 11], fov: 36, near: 0.01 }}
-      gl={{ antialias: true, powerPreference: 'high-performance' }}
+      gl={{ antialias: level === 'full', powerPreference: 'high-performance' }}
       onCreated={onReady}
     >
       <PerformanceMonitor
