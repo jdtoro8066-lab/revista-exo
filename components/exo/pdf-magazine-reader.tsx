@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 const PAGE_COUNT = 52
 const PAGE_RATIO = 630 / 810
 const PAGE_URL = (number: number) => '/revista/paginas/' + String(number).padStart(3, '0') + '.webp'
+const HD_PAGE_URL = (number: number) => '/revista/paginas-hd/' + String(number).padStart(3, '0') + '.webp'
 
 const CHAPTERS = [
   { page: 1, label: 'Portada' },
@@ -27,9 +28,13 @@ const CHAPTERS = [
   { page: 52, label: 'Contraportada' },
 ]
 
-function Sheet({ number, current = false }: { number: number; current?: boolean }) {
+function Sheet({ number, detailed = false }: { number: number; detailed?: boolean }) {
+  const [highResolutionReady, setHighResolutionReady] = useState(false)
+  const [highResolutionUnavailable, setHighResolutionUnavailable] = useState(false)
+
   return (
     <div className="relative size-full overflow-hidden bg-[#f7edcf]">
+      {/* Fast, high-quality preview is immediately available without opening the PDF. */}
       <img
         src={PAGE_URL(number)}
         alt={'Página ' + number + ' de EXO'}
@@ -37,9 +42,28 @@ function Sheet({ number, current = false }: { number: number; current?: boolean 
         height={1800}
         draggable={false}
         decoding="async"
-        loading={current ? 'eager' : 'lazy'}
+        loading="eager"
         className="block size-full select-none object-fill"
       />
+      {/* HD assets download only when the page is enlarged. Keep the fast image
+          underneath until the high-resolution layer has loaded completely. */}
+      {detailed && !highResolutionUnavailable && (
+        <img
+          src={HD_PAGE_URL(number)}
+          alt=""
+          aria-hidden="true"
+          width={2200}
+          height={2829}
+          draggable={false}
+          decoding="async"
+          onLoad={() => setHighResolutionReady(true)}
+          onError={() => setHighResolutionUnavailable(true)}
+          className={cn(
+            'pointer-events-none absolute inset-0 block size-full select-none object-fill transition-opacity duration-200',
+            highResolutionReady ? 'opacity-100' : 'opacity-0',
+          )}
+        />
+      )}
     </div>
   )
 }
@@ -51,9 +75,13 @@ function Sheet({ number, current = false }: { number: number; current?: boolean 
  */
 export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
   const desktop = useMediaQuery('(min-width: 768px)')
+  const [mobileDoublePage, setMobileDoublePage] = useState(false)
+  // An open book by default on desktop, with an optional two-page view on phones.
+  const spread = desktop || mobileDoublePage
   const reduced = useReducedMotion() ?? false
   const [assetsAvailable, setAssetsAvailable] = useState<boolean | null>(null)
   const [page, setPage] = useState(1)
+  const [turnDirection, setTurnDirection] = useState(1)
   const [scrub, setScrub] = useState(1)
   const [showIndex, setShowIndex] = useState(false)
   const [showThumbnails, setShowThumbnails] = useState(false)
@@ -74,40 +102,43 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
   }, [])
 
   useEffect(() => {
-    if (!desktop) return
+    if (!spread) return
     setPage((current) => current === 1 || current === PAGE_COUNT ? current : current % 2 === 1 ? current - 1 : current)
-  }, [desktop])
+  }, [spread])
 
   const displayedPages = useMemo(() => {
-    if (!desktop || page === 1 || page === PAGE_COUNT) return [page]
+    if (!spread || page === 1 || page === PAGE_COUNT) return [page]
     return [page, Math.min(PAGE_COUNT, page + 1)]
-  }, [desktop, page])
+  }, [spread, page])
 
   const next = useCallback(() => {
+    setTurnDirection(1)
     setPage((current) => {
-      if (!desktop) return Math.min(PAGE_COUNT, current + 1)
+      if (!spread) return Math.min(PAGE_COUNT, current + 1)
       if (current === 1) return 2
       if (current >= 50) return PAGE_COUNT
       return Math.min(PAGE_COUNT, current + 2)
     })
-  }, [desktop])
+  }, [spread])
 
   const previous = useCallback(() => {
+    setTurnDirection(-1)
     setPage((current) => {
-      if (!desktop) return Math.max(1, current - 1)
+      if (!spread) return Math.max(1, current - 1)
       if (current <= 2) return 1
       return Math.max(2, current === PAGE_COUNT ? 50 : current - 2)
     })
-  }, [desktop])
+  }, [spread])
 
   const jump = useCallback((number: number) => {
     if (!Number.isFinite(number)) return
     const bounded = Math.max(1, Math.min(PAGE_COUNT, Math.round(number)))
-    setPage(desktop && bounded !== PAGE_COUNT && bounded > 1 && bounded % 2 ? bounded - 1 : bounded)
+    setTurnDirection(bounded >= page ? 1 : -1)
+    setPage(spread && bounded !== PAGE_COUNT && bounded > 1 && bounded % 2 ? bounded - 1 : bounded)
     setShowIndex(false)
     setShowThumbnails(false)
     setZoom(false)
-  }, [desktop])
+  }, [spread, page])
 
   useEffect(() => setScrub(page), [page])
 
@@ -116,7 +147,7 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
     // At most a few nearby WebP images. This avoids the 52-page memory spike
     // and lets swipes feel immediate even on a phone.
     const warm = new Set<number>()
-    const step = desktop ? 2 : 1
+    const step = spread ? 2 : 1
     for (const number of [page - step, page - 1, ...displayedPages, page + 1, page + step, page + step + 1]) {
       if (number >= 1 && number <= PAGE_COUNT) warm.add(number)
     }
@@ -125,7 +156,7 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
       image.decoding = 'async'
       image.src = PAGE_URL(number)
     })
-  }, [assetsAvailable, desktop, displayedPages, page])
+  }, [assetsAvailable, spread, displayedPages, page])
 
   useEffect(() => {
     const onChange = () => setFullscreen(document.fullscreenElement === frameRef.current)
@@ -135,7 +166,7 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
 
   if (assetsAvailable === false) return <MagazineReader issue={issue} />
 
-  const pageLabel = desktop && displayedPages.length === 2
+  const pageLabel = spread && displayedPages.length === 2
     ? 'Páginas ' + displayedPages[0] + '–' + displayedPages[1]
     : 'Página ' + page
 
@@ -165,7 +196,7 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
 
   const thumbnailStart = thumbnailGroup * 12 + 1
   const thumbnails = Array.from({ length: Math.min(12, PAGE_COUNT - thumbnailStart + 1) }, (_, i) => thumbnailStart + i)
-  const duration = reduced ? 0 : 0.25
+  const duration = reduced ? 0 : 0.35
 
   return (
     <section id="revista" aria-labelledby="revista-title" className="relative overflow-hidden bg-exo-blue py-14 sm:py-20 md:py-32">
