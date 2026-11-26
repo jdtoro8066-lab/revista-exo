@@ -9,6 +9,7 @@ import { Audiovisual } from '@/components/exo/audiovisual'
 import { DestinyLoom } from '@/components/exo/destiny-loom'
 import { StoryObservatory } from '@/components/exo/story-observatory'
 import { EnchantedMirrorCabinet } from '@/components/exo/enchanted-mirror-cabinet'
+import { PhotoGallery } from '@/components/exo/photo-gallery'
 import { Experiences3D } from '@/components/exo/experiences-3d'
 import { Projects } from '@/components/exo/projects'
 import { About } from '@/components/exo/about'
@@ -23,11 +24,12 @@ export default function Page() {
         <AppDownload />
         <PdfMagazineReader issue={currentIssue} />
         <IllustrationsGallery items={illustrations} />
+        <Audiovisual items={videos} />
+        <PhotoGallery />
+        <Experiences3D items={models} />
         <DestinyLoom />
         <StoryObservatory />
         <EnchantedMirrorCabinet />
-        <Audiovisual items={videos} />
-        <Experiences3D items={models} />
         <Projects items={projects} />
         <About />
         <Contact />
