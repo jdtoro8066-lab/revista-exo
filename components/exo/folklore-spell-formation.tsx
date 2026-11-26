@@ -30,6 +30,15 @@ const exoOutlines = [
   'M500 176 L523 153 L500 130 L477 153 Z M500 425 L523 448 L500 471 L477 448 Z',
   'M324 171 L337 155 L350 171 L337 187 Z M650 425 L663 441 L676 425 L663 409 Z',
 ]
+// A bounded particle field: no randomness or per-frame React state updates.
+const magicParticles = Array.from({ length: 24 }, (_, i) => {
+  const angle = i * Math.PI * 2 / 24
+  const radius = 105 + (i % 4) * 34
+  return { x: 500 + Math.cos(angle) * radius, y: 300 + Math.sin(angle) * radius * 0.72,
+    dx: Math.cos(angle) * (28 + (i % 3) * 16),
+    dy: Math.sin(angle) * (30 + (i % 4) * 12),
+    delay: (i % 8) * 0.19, radius: i % 5 === 0 ? 4 : 2.2 }
+})
 const exoGlyphs = [{x:200,y:300},{x:800,y:300},{x:500,y:153},{x:500,y:448}]
 const patterns: Pattern[] = [
   {
@@ -82,6 +91,7 @@ export function FolkloreSpellFormation({ characters }: { characters: Illustratio
   const [pattern, setPattern] = useState(0)
   const [draftName, setDraftName] = useState('')
   const [spellName, setSpellName] = useState('EXO')
+  const [castCount, setCastCount] = useState(0)
   const [playing, setPlaying] = useState(true)
   const [inView, setInView] = useState(false)
   const sceneRef = useRef<HTMLDivElement>(null)
@@ -97,12 +107,14 @@ export function FolkloreSpellFormation({ characters }: { characters: Illustratio
     const name = Array.from(draftName.trim().replace(/\s+/g, ' ')).slice(0, 16).join('').toLocaleUpperCase('es')
     if (!name) return
     setSpellName(name)
+    setCastCount(count => count + 1)
     setPattern(0)
     setPlaying(false)
   }
 
   const resetSpell = () => {
     setSpellName('EXO')
+    setCastCount(count => count + 1)
     setDraftName('')
     setPattern(0)
     setPlaying(true)
@@ -126,6 +138,7 @@ export function FolkloreSpellFormation({ characters }: { characters: Illustratio
 
   const changePattern = (index: number) => {
     setPattern(index)
+    setCastCount(count => count + 1)
     setPlaying(false)
   }
 
@@ -216,6 +229,19 @@ export function FolkloreSpellFormation({ characters }: { characters: Illustratio
                 strokeDasharray="7 11" >
                 {!reduced && <animate attributeName="stroke-dashoffset" from="0" to="-36" dur="1.2s" repeatCount="indefinite" />}
               </motion.line>
+              <motion.line
+                animate={{ x1: selection.positions[i][0], y1: selection.positions[i][1],
+                  x2: beamTargets[i][0], y2: beamTargets[i][1] }}
+                transition={{ duration: reduced ? 0 : 1.7, ease: 'easeInOut' }}
+                stroke="#fff8db" strokeWidth="1.4" strokeOpacity="0.95"
+                strokeLinecap="round" />
+              {inView && !reduced && (
+                <motion.circle r="6" fill="#fff9df" stroke={selection.color} strokeWidth="2"
+                  animate={{ cx: [selection.positions[i][0], beamTargets[i][0]],
+                    cy: [selection.positions[i][1], beamTargets[i][1]],
+                    opacity: [0, 1, 0] }}
+                  transition={{ duration: 1.5, delay: i * 0.13, repeat: Infinity, ease: 'easeInOut' }} />
+              )}
               <motion.circle
                 animate={{ cx: beamTargets[i][0], cy: beamTargets[i][1] }}
                 transition={{ duration: reduced ? 0 : 1.7, ease: 'easeInOut' }}
@@ -224,6 +250,50 @@ export function FolkloreSpellFormation({ characters }: { characters: Illustratio
           ))}
         </svg>
 
+        {/* Two luminous concentric rings, magical sigils and a restrained
+            particle halo reinforce the spell without WebGL or new packages. */}
+        <svg aria-hidden="true" viewBox="0 0 1000 600" preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-0 z-[15] h-full w-full">
+          <g transform="translate(500 300)" stroke={selection.color} fill="none">
+            <motion.g
+              animate={reduced || !inView ? { rotate: 0 } : { rotate: 360 }}
+              transition={{ duration: 32, ease: 'linear', repeat: reduced || !inView ? 0 : Infinity }}>
+              <circle r="245" strokeWidth="2.5" strokeDasharray="4 19" opacity=".72" />
+              <circle r="262" strokeWidth="1.5" strokeDasharray="32 26 3 26" opacity=".58" />
+              {[0,45,90,135,180,225,270,315].map(deg => (
+                <g key={deg} transform={'rotate(' + deg + ') translate(0 -245)'}>
+                  <path d="M0 -16 L11 0 L0 16 L-11 0 Z" strokeWidth="2.6" fill="#071e37" />
+                  <circle r="3.5" fill={selection.color} stroke="none" />
+                </g>
+              ))}
+            </motion.g>
+            <motion.g
+              animate={reduced || !inView ? { rotate: 0 } : { rotate: -360 }}
+              transition={{ duration: 25, ease: 'linear', repeat: reduced || !inView ? 0 : Infinity }}>
+              <circle r="195" strokeWidth="2" strokeDasharray="60 15 2 15" opacity=".35" />
+              {[0,90,180,270].map(deg => (
+                <path key={deg} d="M0 -211 L12 -195 L0 -179 L-12 -195 Z"
+                  transform={'rotate(' + deg + ')'} strokeWidth="2.2" />
+              ))}
+            </motion.g>
+          </g>
+          {magicParticles.map((particle, i) => (
+            <motion.g key={i}
+              animate={reduced || !inView
+                ? { opacity: 0.55, x: 0, y: 0, scale: 1 }
+                : { opacity: [0, 0.9, 0], x: [0, particle.dx, particle.dx * 1.6],
+                    y: [0, particle.dy, particle.dy * 1.6], scale: [0.2, 1.35, 0.3] }}
+              transition={{ duration: 2.3 + (i % 3) * 0.55, delay: particle.delay,
+                repeat: reduced || !inView ? 0 : Infinity, ease: 'easeOut' }}>
+              <circle cx={particle.x} cy={particle.y} r={particle.radius}
+                fill={i % 4 === 0 ? '#fff9d9' : selection.color} />
+              {i % 5 === 0 && <path d={'M' + (particle.x - 9) + ' ' + particle.y +
+                ' H' + (particle.x + 9) + ' M' + particle.x + ' ' + (particle.y - 9) +
+                ' V' + (particle.y + 9)}
+                stroke={selection.color} strokeWidth="1.5" />}
+            </motion.g>
+          ))}
+        </svg>
         <AnimatePresence mode="sync">
           <motion.svg key={pattern + '-' + spellName} aria-hidden="true" viewBox="0 0 1000 600"
             preserveAspectRatio="none" className="pointer-events-none absolute inset-0 z-20 h-full w-full"
@@ -276,6 +346,19 @@ export function FolkloreSpellFormation({ characters }: { characters: Illustratio
               </g>
             ))}
           </motion.svg>
+        </AnimatePresence>
+
+        {/* A single bright invocation shockwave on submit or color change. */}
+        <AnimatePresence mode="wait">
+          {castCount > 0 && inView && !reduced && (
+            <motion.div key={castCount} aria-hidden="true"
+              className="pointer-events-none absolute left-1/2 top-1/2 z-[25] aspect-square w-[72%] max-w-[560px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px]"
+              style={{ borderColor: selection.color, boxShadow: '0 0 45px ' + selection.color + ', inset 0 0 45px ' + selection.color }}
+              initial={{ opacity: 0.95, scale: 0.12 }}
+              animate={{ opacity: 0, scale: 1.7 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 1.35, ease: 'easeOut' }} />
+          )}
         </AnimatePresence>
 
         {characters.slice(0, 6).map((character, i) => {
