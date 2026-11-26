@@ -8,6 +8,7 @@ import { useDialogKeys } from '@/lib/hooks'
 import { IllustrationExperience } from './illustration-puzzle'
 import { FolkloreCinematicArt } from './folklore-cinematic-art'
 import { SectionHeading } from './ornaments'
+import { KoscheiIvanChase } from './audiovisual'
 
 type CardStory = {
   heading: string
@@ -274,6 +275,7 @@ function MagicCard({
 
 export function IllustrationsGallery({ items }: { items: Illustration[] }) {
   const [fieldColor, setFieldColor] = useState('#1770AC')
+  const [chaseMagic, setChaseMagic] = useState(0)
   const [openIndex, setOpenIndex] = useState<number | null>(null)
   const reduced = useReducedMotion() ?? false
   const open = openIndex !== null
@@ -332,6 +334,29 @@ export function IllustrationsGallery({ items }: { items: Illustration[] }) {
               <MagicCard key={item.id} item={item} index={index} onChoose={setFieldColor} onEnlarge={() => setOpenIndex(index)} />
             ))}
           </ol>
+
+          {/* A living moment from the same illustrated story — inside the
+              existing Illustrations exhibition, not a separate site section. */}
+          <div className="relative z-10 mt-10 overflow-hidden border border-[#FBB728]/45 bg-[#092D49] shadow-[0_20px_45px_rgba(0,0,0,0.26)] sm:mt-12">
+            <div className="relative h-[350px] overflow-hidden sm:h-[450px] lg:h-[500px]"
+              role="group" aria-label="Iván huye de Koschéi: escena animada de las ilustraciones">
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_68%,rgba(22,114,172,0.5),transparent_64%),linear-gradient(180deg,#091d39,#174257)]" />
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-20"
+                style={{ backgroundImage: 'url(' + TEXTURE + ')', backgroundRepeat: 'repeat', backgroundSize: '160px 180px' }} />
+              <motion.div key={chaseMagic} aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_55%,rgba(245,91,197,0.32),transparent_55%)]"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: chaseMagic % 2 ? 0.7 : 0.24 }}
+                transition={{ duration: 0.55 }} />
+              <p className="pointer-events-none absolute inset-x-3 top-4 z-40 text-center font-display text-xs font-semibold uppercase tracking-[0.2em] text-[#FBB728] sm:top-6 sm:text-sm">
+                Iván escapa · Koschéi lo persigue
+              </p>
+              <KoscheiIvanChase playing={false} reducedMotion={reduced} onMagic={() => setChaseMagic((value) => value + 1)} />
+              <p className="pointer-events-none absolute inset-x-3 bottom-3 z-40 mx-auto max-w-lg bg-[#092D49]/85 px-4 py-3 text-center text-xs leading-relaxed text-[#F6ECD3] sm:bottom-5">
+                Mueve el cursor para que Iván cambie su huida. En celular, la persecución se anima sola.
+              </p>
+            </div>
+          </div>
         </div>
       </div>
 
