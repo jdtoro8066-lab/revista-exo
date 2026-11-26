@@ -146,7 +146,7 @@ export const videos: VideoProject[] = [
     category: 'Proyecto audiovisual',
     description: 'Video del proyecto Diorama de EXO.',
     duration: 'Video',
-    thumbnail: '/exo/portada-01-rusia.png',
+    thumbnail: '/videos/videoframe_9396.png',
     source: { kind: 'file', src: '/videos/Diorama.mp4' },
   },
   {
