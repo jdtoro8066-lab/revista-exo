@@ -149,6 +149,17 @@ export const videos: VideoProject[] = [
     thumbnail: '/videos/videoframe_9396.png',
     source: { kind: 'file', src: '/videos/Diorama.mp4' },
   },
+  // DIORAMA_ZIP_START
+  {"id": "diorama-zip-01", "title": "Diorama · 0001 0250", "category": "Diorama · Video", "description": "Secuencia del proyecto Diorama de EXO. Archivo incluido en diorama.zip.", "duration": "0:10", "thumbnail": "/videos/diorama-clips/diorama-zip-01.jpg", "source": {"kind": "file", "src": "/videos/diorama-clips/diorama-zip-01.mp4"}},
+  {"id": "diorama-zip-02", "title": "Diorama · AVE", "category": "Diorama · Video", "description": "Secuencia del proyecto Diorama de EXO. Archivo incluido en diorama.zip.", "duration": "0:08", "thumbnail": "/videos/diorama-clips/diorama-zip-02.jpg", "source": {"kind": "file", "src": "/videos/diorama-clips/diorama-zip-02.mp4"}},
+  {"id": "diorama-zip-03", "title": "Diorama · Baba Yaga", "category": "Diorama · Video", "description": "Secuencia del proyecto Diorama de EXO. Archivo incluido en diorama.zip.", "duration": "0:08", "thumbnail": "/videos/diorama-clips/diorama-zip-03.jpg", "source": {"kind": "file", "src": "/videos/diorama-clips/diorama-zip-03.mp4"}},
+  {"id": "diorama-zip-04", "title": "Diorama · Grabación de pantalla 2026 11 25 211855", "category": "Diorama · Video", "description": "Secuencia del proyecto Diorama de EXO. Archivo incluido en diorama.zip.", "duration": "0:21", "thumbnail": "/videos/diorama-clips/diorama-zip-04.jpg", "source": {"kind": "file", "src": "/videos/diorama-clips/diorama-zip-04.mp4"}},
+  {"id": "diorama-zip-05", "title": "Diorama · hoshei el inmortal", "category": "Diorama · Video", "description": "Secuencia del proyecto Diorama de EXO. Archivo incluido en diorama.zip.", "duration": "0:08", "thumbnail": "/videos/diorama-clips/diorama-zip-05.jpg", "source": {"kind": "file", "src": "/videos/diorama-clips/diorama-zip-05.mp4"}},
+  {"id": "diorama-zip-06", "title": "Diorama · lobo", "category": "Diorama · Video", "description": "Secuencia del proyecto Diorama de EXO. Archivo incluido en diorama.zip.", "duration": "0:08", "thumbnail": "/videos/diorama-clips/diorama-zip-06.jpg", "source": {"kind": "file", "src": "/videos/diorama-clips/diorama-zip-06.mp4"}},
+  {"id": "diorama-zip-07", "title": "Diorama · PRINCIPE IVAN", "category": "Diorama · Video", "description": "Secuencia del proyecto Diorama de EXO. Archivo incluido en diorama.zip.", "duration": "0:08", "thumbnail": "/videos/diorama-clips/diorama-zip-07.jpg", "source": {"kind": "file", "src": "/videos/diorama-clips/diorama-zip-07.mp4"}},
+  {"id": "diorama-zip-08", "title": "Diorama · turntable scene epic", "category": "Diorama · Video", "description": "Secuencia del proyecto Diorama de EXO. Archivo incluido en diorama.zip.", "duration": "0:08", "thumbnail": "/videos/diorama-clips/diorama-zip-08.jpg", "source": {"kind": "file", "src": "/videos/diorama-clips/diorama-zip-08.mp4"}},
+  {"id": "diorama-zip-09", "title": "Diorama · vasilisa", "category": "Diorama · Video", "description": "Secuencia del proyecto Diorama de EXO. Archivo incluido en diorama.zip.", "duration": "0:08", "thumbnail": "/videos/diorama-clips/diorama-zip-09.jpg", "source": {"kind": "file", "src": "/videos/diorama-clips/diorama-zip-09.mp4"}},
+  // DIORAMA_ZIP_END
   {
     id: 'figuras-3d',
     title: 'Figuras 3D',
