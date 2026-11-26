@@ -187,12 +187,12 @@ function BabaYagaFollower({ reducedMotion, onSpell, playing }: { reducedMotion: 
 
 
 /**
- * Storybook chase in the margins of the audiovisual gallery:
+ * Interactive storybook chase for a dedicated narrative scene:
  * Iván flees the cursor, Koschéi follows with inertia, and their proximity
  * creates a short magical burst. All animation is DOM-transform based; it
  * never loads the heavyweight 3D GLBs or interferes with the video player.
  */
-function KoscheiIvanChase({
+export function KoscheiIvanChase({
   playing,
   reducedMotion,
   onMagic,
@@ -252,7 +252,7 @@ function KoscheiIvanChase({
       const compact = width < 640
       const travel = Math.min(width * (compact ? 0.18 : 0.27), compact ? 66 : 270)
       const t = time / 1000
-      // The characters run in the side margins while a film is playing.
+      // The characters run across the foreground of their dedicated scene.
       const center = playing ? width * (compact ? 0.63 : 0.77) : width * 0.58
       const steer = time - cursor.time < 1800 && !playing
         ? (cursor.x < width * 0.5 ? 1 : -1) * Math.min(48, width * 0.10)
@@ -314,7 +314,7 @@ function KoscheiIvanChase({
 
   return (
     <div ref={stageRef} aria-hidden="true"
-      className="pointer-events-none absolute inset-0 z-[2] overflow-hidden">
+      className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
       <div ref={koscheiRef}
         className="absolute left-0 top-0 will-change-transform"
         style={{ opacity: playing ? 0.58 : 0.84 }}>
@@ -448,7 +448,6 @@ export function Audiovisual({ items }: { items: VideoProject[] }) {
             initial={{ opacity: 0 }} animate={{ opacity: [0, 0.9, 0] }} exit={{ opacity: 0 }} transition={{ duration: 2.3 }} />
         )}
       </AnimatePresence>
-      <KoscheiIvanChase playing={playing} reducedMotion={reducedMotion} onMagic={() => setSpellCount(value => value + 1)} />
       <BabaYagaFollower reducedMotion={reducedMotion} playing={playing} onSpell={() => setSpellCount(value => value + 1)} />
       <div className="relative z-[2] mx-auto max-w-7xl px-5 md:px-8">
         <div id="audiovisual-title">
