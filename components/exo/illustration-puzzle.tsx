@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { ChevronLeft, ChevronRight, Eye, Puzzle, RotateCcw, Sparkles, X } from 'lucide-react'
 import type { Illustration } from '@/lib/content'
 import { FolkloreCinematicArt, characterBackground } from './folklore-cinematic-art'
+import { KoscheiIllustrationPortal } from './koschei-illustration-portal'
 
 const GRID = 3
 const COUNT = GRID * GRID
@@ -343,7 +344,7 @@ export function IllustrationExperience({
   onNext: () => void
 }) {
   const reduced = useReducedMotion() ?? false
-  const [mode, setMode] = useState<'view' | 'puzzle'>('view')
+  const [mode, setMode] = useState<'view' | 'puzzle' | 'portal'>(illustration.id === 'koschei' ? 'portal' : 'view')
   const title = characterName[illustration.id] ?? illustration.title
   return (
     <motion.div
@@ -357,7 +358,7 @@ export function IllustrationExperience({
       className="fixed inset-0 z-[60] flex flex-col overflow-y-auto bg-[#062D4B]/98 text-[#F6ECD3] backdrop-blur lg:flex-row"
     >
       <div className="relative flex min-h-[55vh] flex-1 flex-col items-center justify-center px-4 pb-6 pt-20 sm:px-8 lg:min-h-0 lg:py-12">
-        {mode === 'view' ? (
+        {mode === 'view' || mode === 'portal' ? (
           <motion.div
             key="full-art"
             initial={reduced ? false : { opacity: 0, y: 20, scale: 0.96 }}
@@ -365,14 +366,20 @@ export function IllustrationExperience({
             transition={{ duration: reduced ? 0 : 0.6 }}
             className="relative h-[55vh] w-full max-w-4xl sm:h-[65vh] lg:h-[80vh]"
           >
-            <div className="absolute inset-0" style={{ backgroundColor: characterBackground(illustration.id) }} />
-            <FolkloreCinematicArt
-              id={illustration.id}
-              src={illustration.src}
-              alt={'Ilustración completa de ' + title}
-              sizes="(min-width: 1024px) 70vw, 100vw"
-              expanded
-            />
+            {mode === 'portal' && illustration.id === 'koschei' ? (
+              <KoscheiIllustrationPortal src={illustration.src} alt={'Ilustración completa de ' + title} />
+            ) : (
+              <>
+                <div className="absolute inset-0" style={{ backgroundColor: characterBackground(illustration.id) }} />
+                <FolkloreCinematicArt
+                  id={illustration.id}
+                  src={illustration.src}
+                  alt={'Ilustración completa de ' + title}
+                  sizes="(min-width: 1024px) 70vw, 100vw"
+                  expanded
+                />
+              </>
+            )}
           </motion.div>
         ) : (
           <PuzzleBoard key={illustration.id} illustration={illustration} onView={() => setMode('view')} />
@@ -382,18 +389,26 @@ export function IllustrationExperience({
         <p className="font-display text-xs uppercase tracking-[0.24em] text-[#FBB728]">EXO · Galería encantada</p>
         <h2 className="font-display text-3xl font-semibold uppercase">{title}</h2>
         <p className="text-sm leading-relaxed text-[#F6ECD3]/75">
-          {mode === 'view' ? 'Observa cada detalle de la ilustración original o conviértela en un rompecabezas mágico.' : 'Reconstruye la imagen intercambiando las nueve piezas. Al completarla, descubrirás un mensaje especial de este personaje.'}
+          {mode === 'portal' ? 'Experimento exclusivo: la ilustración original de Koschéi flota entre arcos, niebla y árboles en distintas capas. Mueve el cursor o el dedo para observar la profundidad.' : mode === 'view' ? 'Observa cada detalle de la ilustración original o conviértela en un rompecabezas mágico.' : 'Reconstruye la imagen intercambiando las nueve piezas. Al completarla, descubrirás un mensaje especial de este personaje.'}
         </p>
         <div className="flex flex-col gap-2">
           <button
             type="button"
-            onClick={() => setMode(mode === 'view' ? 'puzzle' : 'view')}
+            onClick={() => setMode(mode === 'puzzle' ? (illustration.id === 'koschei' ? 'portal' : 'view') : 'puzzle')}
             className="flex items-center justify-center gap-2 bg-[#FBB728] px-4 py-3 font-display text-xs font-semibold uppercase tracking-[0.12em] text-[#062D4B] transition-colors hover:bg-[#F6ECD3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBB728]"
           >
-            {mode === 'view' ? <Puzzle className="size-5" aria-hidden="true" /> : <Eye className="size-5" aria-hidden="true" />}
-            {mode === 'view' ? 'Jugar rompecabezas' : 'Ver ilustración completa'}
+            {mode !== 'puzzle' ? <Puzzle className="size-5" aria-hidden="true" /> : <Eye className="size-5" aria-hidden="true" />}
+            {mode !== 'puzzle' ? 'Jugar rompecabezas' : illustration.id === 'koschei' ? 'Volver al portal' : 'Ver ilustración completa'}
           </button>
         </div>
+        {illustration.id === 'koschei' && mode !== 'puzzle' && (
+          <button type="button"
+            onClick={() => setMode(mode === 'portal' ? 'view' : 'portal')}
+            className="flex min-h-11 items-center justify-center gap-2 border border-[#FBB728]/60 px-4 py-3 font-display text-xs uppercase tracking-wider text-[#FBB728] transition-colors hover:bg-[#FBB728]/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBB728]">
+            <Sparkles className="size-4" aria-hidden="true" />
+            {mode === 'portal' ? 'Ver ilustración original sin efecto' : 'Entrar al portal de Koschéi'}
+          </button>
+        )}
         <div className="mt-3 flex items-center gap-2 border-t border-[#F6ECD3]/15 pt-5">
           <button type="button" onClick={onPrevious} className="flex size-12 items-center justify-center border border-[#F6ECD3]/30 hover:bg-[#B50755]" aria-label="Ilustración anterior">
             <ChevronLeft className="size-5" />
