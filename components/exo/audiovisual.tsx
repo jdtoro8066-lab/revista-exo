@@ -27,6 +27,7 @@ function MagicReveal({ id }: { id: string }) {
       <motion.div className="absolute size-[min(55vw,260px)] border-2 border-[#FBB728] shadow-[0_0_65px_#FBB72855,inset_0_0_60px_#03738C55]" initial={{ rotate: 0, scale: 0.15, opacity: 0 }} animate={{ rotate: 135, scale: [0.15, 1, 1.8], opacity: [0, 1, 0] }} transition={{ duration: 1.35, ease: 'easeOut' }} />
       <motion.div className="absolute size-[min(38vw,175px)] border border-[#F6ECD3]" initial={{ rotate: 45, scale: 0.3 }} animate={{ rotate: -90, scale: 1.8, opacity: 0 }} transition={{ duration: 1.35 }} />
       <motion.div className="absolute size-24 rotate-45 border-4 border-[#03738C] bg-[#FBB728]/25" initial={{ scale: 0, opacity: 0 }} animate={{ scale: [0, 1.3, 2], opacity: [0, 1, 0] }} transition={{ duration: 1.25 }} />
+      <motion.div className="absolute size-[min(70vw,310px)] rounded-full border border-dashed border-[#FBB728]/80" initial={{ scale: 0.1, rotate: 0, opacity: 0 }} animate={{ scale: [0.1, 0.85, 1.8], rotate: 180, opacity: [0, 1, 0] }} transition={{ duration: 1.35 }} />
       {Array.from({ length: 12 }, (_, i) => {
         const angle = (i * Math.PI * 2) / 12
         return (
@@ -84,6 +85,7 @@ function Player({ video, playing, onPlay }: { video: VideoProject; playing: bool
 export function Audiovisual({ items }: { items: VideoProject[] }) {
   const [activeId, setActiveId] = useState(items[0]?.id)
   const [playing, setPlaying] = useState(false)
+  const [magicSelection, setMagicSelection] = useState(0)
   const reducedMotion = useReducedMotion() ?? false
   const frameRef = useRef<HTMLDivElement>(null)
   const swipeStart = useRef<number | null>(null)
@@ -93,6 +95,7 @@ export function Audiovisual({ items }: { items: VideoProject[] }) {
     if (activeId === id) return
     setActiveId(id)
     setPlaying(false)
+    setMagicSelection((value) => value + 1)
   }
   const stepVideo = (direction: number) => {
     if (!items.length) return
@@ -108,6 +111,15 @@ export function Audiovisual({ items }: { items: VideoProject[] }) {
 
   return (
     <section id="audiovisual" aria-labelledby="audiovisual-title" className="relative overflow-hidden bg-exo-deep pb-24 pt-10 md:pb-36">
+      <style>{`
+        @keyframes exo-orbit-spin { from { transform: rotate(0deg) } to { transform: rotate(360deg) } }
+        @keyframes exo-orbit-counter { from { transform: rotate(0deg) } to { transform: rotate(-360deg) } }
+        .exo-orbit-ring { animation: exo-orbit-spin 42s linear infinite; }
+        .exo-orbit-upright { animation: exo-orbit-counter 42s linear infinite; }
+        @media (prefers-reduced-motion: reduce) {
+          .exo-orbit-ring, .exo-orbit-upright { animation: none; }
+        }
+      `}</style>
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-exo-deep to-transparent" />
       <div className="relative mx-auto max-w-7xl px-5 md:px-8">
         <div id="audiovisual-title">
@@ -141,7 +153,7 @@ export function Audiovisual({ items }: { items: VideoProject[] }) {
                   <Player video={active} playing={playing} onPlay={() => setPlaying(true)} />
                 </motion.div>
               </AnimatePresence>
-              {!reducedMotion && <MagicReveal id={active.id} />}
+              {!reducedMotion && <MagicReveal id={active.id + '-' + magicSelection} />}
             </div>
             <div className="mt-6 flex items-start justify-between gap-6">
               <AnimatePresence mode="wait">
@@ -194,27 +206,27 @@ export function Audiovisual({ items }: { items: VideoProject[] }) {
               >
                 <span className="-rotate-45 font-display text-[0.63rem] font-semibold uppercase tracking-[0.27em] text-exo-cream">EXO</span>
               </motion.div>
-              <ol className="absolute inset-0" aria-label="Seleccionar video de la órbita">
+              <ol className="exo-orbit-ring absolute inset-0" aria-label="Seleccionar video de la órbita">
                 {items.map((video, i) => {
                   const position = orbitPositions[(i - activeIndex + items.length) % items.length] ?? orbitPositions[2]
                   const isActive = video.id === active.id
                   return (
-                    <li key={video.id} className="absolute left-1/2 top-1/2">
+                    <motion.li
+                      key={video.id}
+                      className="absolute left-1/2 top-1/2"
+                      initial={false}
+                      animate={{ x: position.x, y: position.y, scale: position.scale, opacity: position.opacity }}
+                      transition={{ duration: reducedMotion ? 0 : 0.85, ease: [0.22, 1, 0.36, 1] }}
+                      style={{ zIndex: position.zIndex, marginLeft: -79, marginTop: -52 }}
+                    >
+                      <div className="exo-orbit-upright">
                       <motion.button
                         type="button"
                         aria-label={`Seleccionar ${video.title}`}
                         aria-current={isActive ? 'true' : undefined}
                         onClick={() => selectVideo(video.id)}
                         initial={false}
-                        animate={{
-                          x: position.x,
-                          y: position.y,
-                          rotate: reducedMotion ? 0 : position.rotate,
-                          scale: position.scale,
-                          opacity: position.opacity,
-                        }}
-                        transition={{ duration: reducedMotion ? 0 : 0.85, ease: [0.22, 1, 0.36, 1] }}
-                        style={{ zIndex: position.zIndex, marginLeft: -79, marginTop: -52 }}
+                        whileHover={reducedMotion ? undefined : { scale: 1.07 }}
                         className={cn(
                           'group relative block h-[104px] w-[158px] overflow-hidden border bg-exo-deep shadow-[0_15px_30px_rgba(0,0,0,0.45)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-exo-cream',
                           isActive ? 'border-exo-red' : 'border-exo-cream/30 hover:border-exo-cream',
@@ -225,7 +237,8 @@ export function Audiovisual({ items }: { items: VideoProject[] }) {
                         <span className="absolute inset-x-2 bottom-2 line-clamp-2 font-display text-[0.65rem] font-semibold uppercase leading-tight tracking-[0.08em] text-exo-cream">{video.title}</span>
                         {isActive ? <span aria-hidden="true" className="absolute right-2 top-2 size-2 rotate-45 bg-exo-red" /> : null}
                       </motion.button>
-                    </li>
+                      </div>
+                    </motion.li>
                   )
                 })}
               </ol>
