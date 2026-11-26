@@ -338,7 +338,7 @@ export function IllustrationsGallery({ items }: { items: Illustration[] }) {
           {/* A living moment from the same illustrated story — inside the
               existing Illustrations exhibition, not a separate site section. */}
           <div className="relative z-10 mt-10 overflow-hidden border border-[#FBB728]/45 bg-[#092D49] shadow-[0_20px_45px_rgba(0,0,0,0.26)] sm:mt-12">
-            <div className="relative h-[350px] overflow-hidden sm:h-[450px] lg:h-[500px]"
+            <div className="relative h-[350px] touch-none overscroll-contain overflow-hidden sm:h-[450px] lg:h-[500px]"
               role="group" aria-label="Iván huye de Koschéi: escena animada de las ilustraciones">
               <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_68%,rgba(22,114,172,0.5),transparent_64%),linear-gradient(180deg,#091d39,#174257)]" />
               <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-20"
@@ -353,7 +353,7 @@ export function IllustrationsGallery({ items }: { items: Illustration[] }) {
               </p>
               <KoscheiIvanChase playing={false} reducedMotion={reduced} onMagic={() => setChaseMagic((value) => value + 1)} />
               <p className="pointer-events-none absolute inset-x-3 bottom-3 z-40 mx-auto max-w-lg bg-[#092D49]/85 px-4 py-3 text-center text-xs leading-relaxed text-[#F6ECD3] sm:bottom-5">
-                Mueve el cursor para que Iván cambie su huida. En celular, la persecución se anima sola.
+                En computador, mueve el cursor. En celular, toca y arrastra para guiar a Iván y escapar de Koschéi.
               </p>
             </div>
           </div>
