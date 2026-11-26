@@ -14,6 +14,8 @@ const BLUE = '#075681'
 const GOLD = '#D9A441'
 
 export type MotionLevel = 'full' | 'lite' | 'none'
+export type LodQualityMode = 'auto' | 'fps' | 'detail'
+type ScreenDetail = 'far' | 'normal' | 'near'
 export type StageHandle = { reset: () => void; zoom: (factor: number) => void }
 export type StageEntry = { key: string; model?: ModelProject; url?: string }
 
@@ -147,8 +149,37 @@ function Egg() {
   )
 }
 
+/**
+ * Start loading a single GLB before the visitor selects it. useGLTF caches
+ * the decoded scene for the viewer, without changing the original face detail.
+ */
+export function preloadExoModel(url: string) {
+  useGLTF.preload(url)
+}
+
 function UploadedModel({ url }: { url: string }) {
   const { scene } = useGLTF(url)
+  const gl = useThree((state) => state.gl)
+
+  // Preserve the original mesh and face textures. Improve texture sharpness at
+  // oblique viewing angles without destructive geometry/texture compression.
+  useEffect(() => {
+    const maxAnisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy())
+    scene.traverse((object) => {
+      const mesh = object as THREE.Mesh
+      if (!mesh.isMesh || !mesh.material) return
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+      for (const material of materials) {
+        for (const value of Object.values(material)) {
+          if (value instanceof THREE.Texture && value.anisotropy < maxAnisotropy) {
+            value.anisotropy = maxAnisotropy
+            value.needsUpdate = true
+          }
+        }
+      }
+    })
+  }, [scene, gl])
+
   return <primitive object={scene} />
 }
 
@@ -312,11 +343,49 @@ function CameraRig({
   return null
 }
 
+/**
+ * Distance-aware screen-space detail: smaller on-screen models can be rendered
+ * with fewer pixels. Nearby models keep sharp faces. This complements the
+ * measured-FPS budget and never simplifies facial geometry.
+ */
+function ScreenDetailMonitor({
+  displayed,
+  measures,
+  controls,
+  onChange,
+}: {
+  displayed: string | null
+  measures: RefObject<Record<string, Measure>>
+  controls: RefObject<OrbitControlsImpl | null>
+  onChange: (detail: ScreenDetail) => void
+}) {
+  const lastCheck = useRef(0)
+  const lastDetail = useRef<ScreenDetail>('normal')
+  useFrame(({ clock, camera, size }) => {
+    if (clock.elapsedTime - lastCheck.current < 0.55 || !displayed) return
+    lastCheck.current = clock.elapsedTime
+    const measure = measures.current[displayed]
+    const c = controls.current
+    if (!measure || !c) return
+    const perspective = camera as THREE.PerspectiveCamera
+    const distance = Math.max(0.01, camera.position.distanceTo(c.target))
+    const radiusPx = (measure.radius * size.height) / (2 * distance * Math.tan(THREE.MathUtils.degToRad(perspective.fov) / 2))
+    const ratio = radiusPx / size.height
+    const next: ScreenDetail = ratio < 0.19 ? 'far' : ratio > 0.39 ? 'near' : 'normal'
+    if (next !== lastDetail.current) {
+      lastDetail.current = next
+      onChange(next)
+    }
+  })
+  return null
+}
+
 export default function ModelStage({
   entries,
   activeKey,
   autoRotate,
   level,
+  qualityMode,
   zoomEnabled,
   paused,
   handleRef,
@@ -327,6 +396,7 @@ export default function ModelStage({
   activeKey: string
   autoRotate: boolean
   level: MotionLevel
+  qualityMode: LodQualityMode
   zoomEnabled: boolean
   paused: boolean
   handleRef: RefObject<StageHandle | null>
@@ -336,9 +406,13 @@ export default function ModelStage({
   const [displayed, setDisplayed] = useState<string | null>(activeKey)
   // Scale render resolution to observed device FPS without changing the GLB asset.
   const [qualityFactor, setQualityFactor] = useState(0.6)
+  const [screenDetail, setScreenDetail] = useState<ScreenDetail>('normal')
   const activeEntry = entries.find((entry) => entry.key === activeKey)
   const isHeavyGlb = Boolean(activeEntry?.url || activeEntry?.model?.modelUrl)
-  const dpr = isHeavyGlb ? 0.65 + qualityFactor * 0.6 : 0.85 + qualityFactor * 0.65
+  const baseDpr = isHeavyGlb ? 0.65 + qualityFactor * 0.55 : 0.85 + qualityFactor * 0.65
+  const distanceMultiplier = screenDetail === 'far' ? 0.76 : screenDetail === 'near' ? 1.12 : 1
+  const modeMultiplier = qualityMode === 'fps' ? 0.78 : qualityMode === 'detail' ? 1.17 : 1
+  const dpr = Math.max(0.55, baseDpr * distanceMultiplier * modeMultiplier)
   const [introKey] = useState(activeKey)
   const controls = useRef<OrbitControlsImpl | null>(null)
   const measures = useRef<Record<string, Measure>>({})
@@ -361,7 +435,7 @@ export default function ModelStage({
       dpr={Math.min(dpr, level === 'full' ? 1.5 : 1.15)}
       frameloop={paused ? 'never' : 'always'}
       camera={{ position: [0, 1.1, 11], fov: 36, near: 0.01 }}
-      gl={{ antialias: true, powerPreference: 'high-performance' }}
+      gl={{ antialias: level === 'full', powerPreference: 'high-performance' }}
       onCreated={onReady}
     >
       <PerformanceMonitor
@@ -372,6 +446,7 @@ export default function ModelStage({
         onChange={({ factor }) => setQualityFactor(factor)}
         onFallback={() => setQualityFactor(0)}
       />
+      <ScreenDetailMonitor displayed={displayed} measures={measures} controls={controls} onChange={setScreenDetail} />
       <ambientLight intensity={0.3} />
       <spotLight position={[4, 6, 4]} angle={0.4} penumbra={1} intensity={60} castShadow={!isHeavyGlb} color={CREAM} shadow-mapSize={[1024, 1024]} />
       <pointLight position={[-4, 1, -2]} intensity={20} color={RED} />

@@ -1,370 +1,171 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
-import { animate, motion, useMotionValue, useTransform, type MotionValue } from 'motion/react'
-import { ChevronLeft, ChevronRight, Download, Maximize2, Minimize2, ZoomIn, ZoomOut } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { BookOpen, ChevronLeft, ChevronRight, Download, Grid3X3, Maximize2, Minimize2, ZoomIn, ZoomOut } from 'lucide-react'
 import type { MagazineIssue } from '@/lib/content'
+import { useMediaQuery } from '@/lib/hooks'
 import { MagazineReader } from './magazine-reader'
 import { SectionHeading } from './ornaments'
 import { cn } from '@/lib/utils'
 
-const PDF_URL = '/revista-exo.pdf'
-const PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'
-const WORKER_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
+const PAGE_COUNT = 52
+const PAGE_RATIO = 630 / 810
+const PAGE_URL = (number: number) => '/revista/paginas/' + String(number).padStart(3, '0') + '.webp'
 
-type PdfViewport = { width: number; height: number }
-type PdfPage = {
-  getViewport: (options: { scale: number }) => PdfViewport
-  render: (options: { canvasContext: CanvasRenderingContext2D; viewport: PdfViewport }) => { promise: Promise<void> }
-}
-type PdfDocument = { numPages: number; getPage: (number: number) => Promise<PdfPage> }
-type PdfJs = {
-  GlobalWorkerOptions: { workerSrc: string }
-  getDocument: (url: string) => { promise: Promise<PdfDocument> }
-}
+const CHAPTERS = [
+  { page: 1, label: 'Portada' },
+  { page: 5, label: 'Contenido' },
+  { page: 7, label: 'Capítulo I' },
+  { page: 10, label: 'Vasilisa' },
+  { page: 12, label: 'Baba Yagá' },
+  { page: 17, label: 'Iván Zarévich' },
+  { page: 20, label: 'Capítulo II' },
+  { page: 26, label: 'Iván Bilibin' },
+  { page: 42, label: 'Diseño de EXO' },
+  { page: 49, label: 'Créditos' },
+  { page: 52, label: 'Contraportada' },
+]
 
-declare global {
-  interface Window {
-    pdfjsLib?: PdfJs
-  }
-}
-
-
-
-/**
- * The PDF contains two very different physical formats: portrait covers and
- * landscape double-page spreads. Render both within the same fixed book
- * footprint so neither the paper nor the book is stretched when turning.
- */
-function pageArtworkStyle(src: string, page: number, total: number): {
-  backgroundImage: string
-  backgroundSize: string
-  backgroundPosition: string
-  backgroundRepeat: 'no-repeat'
-} {
-  const cover = page === 1 || page === total
-  return {
-    backgroundImage: `url("${src}")`,
-    backgroundSize: cover ? 'auto 100%' : '100% 100%',
-    backgroundPosition: page === 1 ? 'right center' : page === total ? 'left center' : 'center',
-    backgroundRepeat: 'no-repeat',
-  }
-}
-
-type PageTurn = { from: number; to: number; direction: number; previous: string; next: string; nextAspect: number; previousAspect: number }
-
-/**
- * Flexible paper approximation: the turning front is clipped by a curved edge
- * moving from the lower outer corner toward the spine. The printed face and
- * paper underside are opaque; the next page appears only as it is uncovered.
- * rectangular panel. All pixels still come from the original PDF pages.
- */
-function CurlingSheet({ turn, progress, totalPages }: { turn: PageTurn; progress: MotionValue<number>; totalPages: number }) {
-  const forward = turn.direction > 0
-  const mirror = (x: number) => forward ? x : 1 - x
-  const clamp = (x: number) => Math.max(0, Math.min(1, x))
-
-  const fold = (p: number, y: number) => {
-    const top = clamp(1 - Math.max(0, (p - 0.3) / 0.7))
-    const bottom = clamp(1 - p * 1.04)
-    const easing = y * y * (3 - 2 * y)
-    const curve = 0.045 * Math.sin(y * Math.PI) * Math.sin(p * Math.PI)
-    return clamp(top + (bottom - top) * easing + curve)
-  }
-
-  const pathFor = (p: number, kind: 'front' | 'reveal' | 'back') => {
-    const samples = Array.from({ length: 21 }, (_, i) => i / 20)
-    const band = (0.04 + 0.16 * Math.sin(Math.PI * p)) * Math.min(1, p * 8, (1 - p) * 8)
-    const edge = (y: number) => mirror(fold(p, y))
-    const outer = (y: number) => mirror(clamp(fold(p, y) + band))
-    const pct = (x: number) => (x * 100).toFixed(2) + '%'
-    const line = (fn: (y: number) => number, reverse = false) =>
-      (reverse ? [...samples].reverse() : samples).map((y) => `${pct(fn(y))} ${pct(y)}`)
-    if (kind === 'front' || kind === 'reveal') {
-      const fixed = kind === 'front'
-        ? (forward ? '0%' : '100%')
-        : (forward ? '100%' : '0%')
-      return kind === 'front'
-        ? `polygon(${fixed} 0%, ${line(edge).join(', ')}, ${fixed} 100%)`
-        : `polygon(${line(edge).join(', ')}, ${fixed} 100%, ${fixed} 0%)`
-    }
-    const first = edge
-    const second = outer
-    return `polygon(${line(first).join(', ')}, ${line(second, true).join(', ')})`
-  }
-
-  const frontClip = useTransform(progress, (p) => pathFor(p, 'front'))
-  const revealClip = useTransform(progress, (p) => pathFor(p, 'reveal'))
-  const backClip = useTransform(progress, (p) => pathFor(p, 'back'))
-
+function Sheet({ number, current = false }: { number: number; current?: boolean }) {
   return (
-    <>
-      {/* Reveal actual pixels of the incoming page only in the area uncovered
-          by the moving paper edge. No fade/opacity: the page peeks out as
-          the corner is lifted and retracts if the gesture is reversed. */}
-      <motion.div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          clipPath: revealClip,
-          ...pageArtworkStyle(turn.next, turn.to, totalPages),
-        }}
+    <div className="relative size-full overflow-hidden bg-[#f7edcf]">
+      <img
+        src={PAGE_URL(number)}
+        alt={'Página ' + number + ' de EXO'}
+        width={1400}
+        height={1800}
+        draggable={false}
+        decoding="async"
+        loading={current ? 'eager' : 'lazy'}
+        className="block size-full select-none object-fill"
       />
-      <motion.div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          clipPath: frontClip,
-          // No alpha on printed sheets. For covers, only the physical half
-          // is paper; the unused opposite half remains empty.
-          backgroundColor: turn.from === 1 || turn.from === totalPages ? 'transparent' : '#f3efe6',
-          backgroundImage: turn.from === 1 || turn.from === totalPages
-            ? `url("${turn.previous}"), linear-gradient(to right, ${turn.from === 1 ? 'transparent 50%, #f3efe6 50%' : '#f3efe6 50%, transparent 50%'})`
-            : `url("${turn.previous}")`,
-          backgroundSize: turn.from === 1 || turn.from === totalPages ? 'auto 100%, 100% 100%' : '100% 100%',
-          backgroundPosition: turn.from === 1 ? 'right center, center' : turn.from === totalPages ? 'left center, center' : 'center',
-          backgroundRepeat: 'no-repeat',
-        }}
-      />
-      <motion.div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          clipPath: backClip,
-          // An opaque paper underside; never layer the next page or a
-          // translucent highlight through the folded sheet.
-          backgroundColor: '#f3efe6',
-          backgroundImage: 'linear-gradient(110deg, #ded8ca 0%, #faf7ed 38%, #f3efe6 75%, #e4dfd4 100%)',
-          backgroundSize: '100% 100%',
-          backgroundRepeat: 'no-repeat',
-          boxShadow: 'inset 0 0 10px rgba(60,50,35,0.14)',
-        }}
-      />
-    </>
+    </div>
   )
 }
 
 /**
- * Every PDF sheet is one original InDesign export page:
- * 1 = front cover; 2–24 = already assembled two-page spreads; 25 = back cover.
- * Do not pair adjacent PDF pages: that would show four printed pages at a time.
+ * An image-based book avoids downloading and rasterizing a multi-megabyte PDF
+ * on every visit. It fetches only the displayed pages and their neighbours.
+ * The untouched print-quality content stays available as the downloadable PDF.
  */
 export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
-  const [document, setDocument] = useState<PdfDocument | null>(null)
-  const [unavailable, setUnavailable] = useState(false)
-  const [pageNumber, setPageNumber] = useState(1)
-  const [turn, setTurn] = useState<PageTurn | null>(null)
-  const busyRef = useRef(false)
-  const pageCache = useRef(new Map<number, { src: string; aspect: number }>())
-  const [image, setImage] = useState<string | null>(null)
-  const [pageAspect, setPageAspect] = useState(612 / 792)
-  // This is the book's immutable landscape footprint, not the active sheet size.
-  const [bookAspect, setBookAspect] = useState(1.55)
-  const [fullscreen, setFullscreen] = useState(false)
+  const desktop = useMediaQuery('(min-width: 768px)')
+  const reduced = useReducedMotion() ?? false
+  const [assetsAvailable, setAssetsAvailable] = useState<boolean | null>(null)
+  const [page, setPage] = useState(1)
+  const [scrub, setScrub] = useState(1)
+  const [showIndex, setShowIndex] = useState(false)
+  const [showThumbnails, setShowThumbnails] = useState(false)
+  const [thumbnailGroup, setThumbnailGroup] = useState(0)
   const [zoom, setZoom] = useState(false)
+  const [fullscreen, setFullscreen] = useState(false)
   const frameRef = useRef<HTMLDivElement>(null)
-  const curlProgress = useMotionValue(0)
-  const turnRef = useRef<PageTurn | null>(null)
-  const animationRef = useRef<{ stop: () => void } | null>(null)
-  const gestureRef = useRef<{ id: number; startX: number; width: number; direction: number; progress: number; released: boolean } | null>(null)
+  const dragRef = useRef<{ x: number; y: number; id: number } | null>(null)
+  const pdfUrl = issue.pdfUrl || '/revista-exo.pdf'
 
   useEffect(() => {
-    let cancelled = false
-
-    async function load() {
-      try {
-        const response = await fetch(PDF_URL, { method: 'HEAD' })
-        if (!response.ok) throw new Error('The magazine PDF is not yet in /public')
-        if (!window.pdfjsLib) {
-          await new Promise<void>((resolve, reject) => {
-            const script = window.document.createElement('script')
-            script.src = PDFJS_URL
-            script.async = true
-            script.onload = () => resolve()
-            script.onerror = () => reject(new Error('Unable to load PDF renderer'))
-            window.document.head.appendChild(script)
-          })
-        }
-        const pdfjs = window.pdfjsLib
-        if (!pdfjs) throw new Error('PDF renderer unavailable')
-        pdfjs.GlobalWorkerOptions.workerSrc = WORKER_URL
-        const pdf = await pdfjs.getDocument(PDF_URL).promise
-        const spread = await pdf.getPage(Math.min(2, pdf.numPages))
-        const spreadSize = spread.getViewport({ scale: 1 })
-        if (!cancelled) {
-          setBookAspect(spreadSize.width / spreadSize.height)
-          setDocument(pdf)
-        }
-      } catch {
-        if (!cancelled) setUnavailable(true)
-      }
-    }
-    void load()
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  const renderPage = useCallback(async (pdf: PdfDocument, number: number) => {
-    const cached = pageCache.current.get(number)
-    if (cached) return cached
-    const page = await pdf.getPage(number)
-    const original = page.getViewport({ scale: 1 })
-    // Smaller canvases save memory and decode time on mobile devices.
-    const targetWidth = window.innerWidth < 640 ? 1100 : 1600
-    const viewport = page.getViewport({ scale: targetWidth / original.width })
-    const canvas = window.document.createElement('canvas')
-    canvas.width = Math.ceil(viewport.width)
-    canvas.height = Math.ceil(viewport.height)
-    const context = canvas.getContext('2d')
-    if (!context) throw new Error('Canvas is unavailable')
-    await page.render({ canvasContext: context, viewport }).promise
-    const result = { src: canvas.toDataURL('image/jpeg', 0.89), aspect: original.width / original.height }
-    pageCache.current.set(number, result)
-    // Keep only recently visited sheets rather than retaining a 25-page
-    // PDF's worth of high-resolution canvas images on a phone.
-    if (pageCache.current.size > 7) {
-      const oldest = pageCache.current.keys().next().value
-      if (oldest !== undefined) pageCache.current.delete(oldest)
-    }
-    return result
+    // Do not break the previously published magazine while assets are being uploaded.
+    const image = new window.Image()
+    image.onload = () => setAssetsAvailable(true)
+    image.onerror = () => setAssetsAvailable(false)
+    image.src = PAGE_URL(1)
+    return () => { image.onload = null; image.onerror = null }
   }, [])
 
   useEffect(() => {
-    if (!document) return
-    let cancelled = false
-    void renderPage(document, pageNumber).then((page) => {
-      if (!cancelled) {
-        setImage(page.src)
-        setPageAspect(page.aspect)
-      }
-    }).catch(() => {
-      if (!cancelled) setUnavailable(true)
+    if (!desktop) return
+    setPage((current) => current === 1 || current === PAGE_COUNT ? current : current % 2 === 1 ? current - 1 : current)
+  }, [desktop])
+
+  const displayedPages = useMemo(() => {
+    if (!desktop || page === 1 || page === PAGE_COUNT) return [page]
+    return [page, Math.min(PAGE_COUNT, page + 1)]
+  }, [desktop, page])
+
+  const next = useCallback(() => {
+    setPage((current) => {
+      if (!desktop) return Math.min(PAGE_COUNT, current + 1)
+      if (current === 1) return 2
+      if (current >= 50) return PAGE_COUNT
+      return Math.min(PAGE_COUNT, current + 2)
     })
-    return () => { cancelled = true }
-  }, [document, renderPage])
+  }, [desktop])
 
-  const go = useCallback(async (delta: number) => {
-    if (!document || !image || busyRef.current) return
-    const to = pageNumber + delta
-    if (to < 1 || to > document.numPages) return
-    busyRef.current = true
-    try {
-      const next = await renderPage(document, to)
-      curlProgress.set(0)
-      const nextTurn = { from: pageNumber, to, direction: delta, previous: image, next: next.src, nextAspect: next.aspect, previousAspect: pageAspect }
-      turnRef.current = nextTurn
-      setTurn(nextTurn)
-    } catch {
-      busyRef.current = false
-    }
-  }, [document, image, pageNumber, pageAspect, renderPage, curlProgress])
-
-  const settleTurn = useCallback((finish: boolean) => {
-    const active = turnRef.current
-    animationRef.current?.stop()
-    animationRef.current = null
-    if (active && finish) {
-      setPageNumber(active.to)
-      setImage(active.next)
-      setPageAspect(active.nextAspect)
-    }
-    turnRef.current = null
-    setTurn(null)
-    curlProgress.set(0)
-    busyRef.current = false
-  }, [curlProgress])
-
-  const animateRelease = useCallback((finish: boolean) => {
-    animationRef.current?.stop()
-    const distance = Math.abs(Number(finish) - curlProgress.get())
-    animationRef.current = animate(curlProgress, finish ? 1 : 0, {
-      duration: Math.max(0.18, Math.min(0.68, distance * 0.72)),
-      ease: [0.23, 0.8, 0.28, 1],
-      onComplete: () => settleTurn(finish),
+  const previous = useCallback(() => {
+    setPage((current) => {
+      if (!desktop) return Math.max(1, current - 1)
+      if (current <= 2) return 1
+      return Math.max(2, current === PAGE_COUNT ? 50 : current - 2)
     })
-  }, [curlProgress, settleTurn])
+  }, [desktop])
 
-  const goAutomatically = useCallback(async (delta: number) => {
-    if (gestureRef.current) return
-    await go(delta)
-    if (turnRef.current) animateRelease(true)
-  }, [go, animateRelease])
+  const jump = useCallback((number: number) => {
+    if (!Number.isFinite(number)) return
+    const bounded = Math.max(1, Math.min(PAGE_COUNT, Math.round(number)))
+    setPage(desktop && bounded !== PAGE_COUNT && bounded > 1 && bounded % 2 ? bounded - 1 : bounded)
+    setShowIndex(false)
+    setShowThumbnails(false)
+    setZoom(false)
+  }, [desktop])
 
-  // Pre-render neighbouring pliegos so a grabbed corner can track the cursor
-  // without waiting for a PDF render on most interactions.
-  useEffect(() => {
-    if (!document || !image) return
-    if (pageNumber > 1) void renderPage(document, pageNumber - 1).catch(() => {})
-    if (pageNumber < document.numPages) void renderPage(document, pageNumber + 1).catch(() => {})
-  }, [document, image, pageNumber, renderPage])
+  useEffect(() => setScrub(page), [page])
 
   useEffect(() => {
-    const onFullscreenChange = () => setFullscreen(window.document.fullscreenElement === frameRef.current)
-    window.document.addEventListener('fullscreenchange', onFullscreenChange)
-    return () => window.document.removeEventListener('fullscreenchange', onFullscreenChange)
+    if (!assetsAvailable) return
+    // At most a few nearby WebP images. This avoids the 52-page memory spike
+    // and lets swipes feel immediate even on a phone.
+    const warm = new Set<number>()
+    const step = desktop ? 2 : 1
+    for (const number of [page - step, page - 1, ...displayedPages, page + 1, page + step, page + step + 1]) {
+      if (number >= 1 && number <= PAGE_COUNT) warm.add(number)
+    }
+    warm.forEach((number) => {
+      const image = new window.Image()
+      image.decoding = 'async'
+      image.src = PAGE_URL(number)
+    })
+  }, [assetsAvailable, desktop, displayedPages, page])
+
+  useEffect(() => {
+    const onChange = () => setFullscreen(document.fullscreenElement === frameRef.current)
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
   }, [])
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (!fullscreen) return
-      if (event.key === 'ArrowRight') void goAutomatically(1)
-      if (event.key === 'ArrowLeft') void goAutomatically(-1)
-      if (event.key === 'Escape') setZoom(false)
+  if (assetsAvailable === false) return <MagazineReader issue={issue} />
+
+  const pageLabel = desktop && displayedPages.length === 2
+    ? 'Páginas ' + displayedPages[0] + '–' + displayedPages[1]
+    : 'Página ' + page
+
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement
+    if (target.closest('button, a, input') || zoom || event.button !== 0) return
+    dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
+  }
+
+  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current
+    dragRef.current = null
+    if (zoom || !drag || drag.id !== event.pointerId || (event.target as HTMLElement).closest('button, a, input')) return
+    const dx = event.clientX - drag.x
+    const dy = event.clientY - drag.y
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+      if (dx < 0) next()
+      else previous()
+      return
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [fullscreen, goAutomatically])
-
-  // Preserve the currently published magazine while the original PDF has not been uploaded.
-  if (unavailable) return <MagazineReader issue={issue} />
-
-  const onPagePointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || !document || !image || busyRef.current || gestureRef.current) return
+    if (Math.abs(dx) > 12 || Math.abs(dy) > 12) return
     const rect = event.currentTarget.getBoundingClientRect()
-    const x = event.clientX - rect.left
-    const relativeX = x / rect.width
-    // Only outer 30% edges act as grab handles; the book itself never drags.
-    // Bigger corner grab zones on touch screens, without changing desktop.
-    const grabWidth = event.pointerType === 'touch' ? 0.40 : 0.30
-    const direction = relativeX >= 1 - grabWidth ? 1 : relativeX <= grabWidth ? -1 : 0
-    if (!direction || pageNumber + direction < 1 || pageNumber + direction > document.numPages) return
-    gestureRef.current = { id: event.pointerId, startX: event.clientX, width: rect.width, direction, progress: 0, released: false }
-    event.currentTarget.setPointerCapture(event.pointerId)
-    const gesture = gestureRef.current
-    void go(direction).then(() => {
-      if (!turnRef.current) return
-      if (gesture.released) {
-        animateRelease(gesture.progress >= 0.43)
-      } else {
-        curlProgress.set(gesture.progress)
-      }
-    })
+    const percent = (event.clientX - rect.left) / rect.width
+    if (percent < 0.16) previous()
+    if (percent > 0.84) next()
   }
 
-  const onPagePointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    const gesture = gestureRef.current
-    if (!gesture || gesture.id !== event.pointerId || gesture.released) return
-    const travel = (gesture.startX - event.clientX) * gesture.direction
-    // A little resistance makes the paper respond organically, but it follows
-    // the pointer immediately and can be pulled back before being released.
-    const distance = Math.max(0, travel / Math.max(1, gesture.width * 0.72))
-    gesture.progress = Math.min(0.985, distance)
-    if (turnRef.current) curlProgress.set(gesture.progress)
-  }
-
-  const releasePage = (event: PointerEvent<HTMLDivElement>, cancelled = false) => {
-    const gesture = gestureRef.current
-    if (!gesture || gesture.id !== event.pointerId) return
-    gesture.released = true
-    gestureRef.current = null
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId)
-    }
-    const finish = !cancelled && gesture.progress >= 0.43
-    if (turnRef.current) animateRelease(finish)
-    // When PDF loading is still pending, the onPointerDown promise handles release.
-  }
+  const thumbnailStart = thumbnailGroup * 12 + 1
+  const thumbnails = Array.from({ length: Math.min(12, PAGE_COUNT - thumbnailStart + 1) }, (_, i) => thumbnailStart + i)
+  const duration = reduced ? 0 : 0.25
 
   return (
     <section id="revista" aria-labelledby="revista-title" className="relative overflow-hidden bg-exo-blue py-14 sm:py-20 md:py-32">
@@ -372,56 +173,184 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
       <div className="relative mx-auto max-w-7xl px-3 sm:px-5 md:px-8">
         <div id="revista-title">
           <SectionHeading
-            eyebrow={`${issue.number} — ${issue.country}`}
+            eyebrow={issue.number + ' — ' + issue.country}
             title="La revista"
-            description="Lee la edición completa de EXO. Sujeta una esquina y arrastra para doblar la hoja, o usa las flechas para navegar."
+            description="Explora las 52 páginas de EXO. Desliza para pasar de página, abre el índice o acércate a las ilustraciones."
           />
         </div>
-        <div ref={frameRef} className="mt-8 min-w-0 overflow-hidden border border-exo-cream/15 bg-exo-deep p-2 sm:mt-12 sm:p-4 md:mt-14 md:p-6 [&:fullscreen]:flex [&:fullscreen]:flex-col [&:fullscreen]:justify-center [&:fullscreen]:overflow-auto">
-          <div className={cn('relative flex min-w-0 items-center justify-center overflow-auto', fullscreen ? 'min-h-0 flex-1' : 'min-h-0 py-2 sm:h-[min(75vh,720px)] sm:min-h-[340px]')}>
-            <div
-              className="relative flex w-full items-center justify-center"
-              style={{ perspective: 1800 }}
-            >
-              {image ? (
-                <div
-                  className={cn('relative w-full max-w-full shrink-0 cursor-grab touch-pan-y select-none shadow-2xl active:cursor-grabbing', zoom && 'scale-125')}
-                  onPointerDown={onPagePointerDown}
-                  onPointerMove={onPagePointerMove}
-                  onPointerUp={(event) => releasePage(event)}
-                  onPointerCancel={(event) => releasePage(event, true)}
-                  style={{ aspectRatio: bookAspect, maxWidth: `calc(min(68vh, 680px) * ${bookAspect})`, transformStyle: 'preserve-3d' }}
-                >
-                  <div
-                    className="absolute inset-0"
-                    style={turn ? { backgroundImage: 'none' } : pageArtworkStyle(image, pageNumber, document?.numPages ?? 25)}
-                    role="img"
-                    aria-label={pageNumber === 1 && !turn ? 'Portada de EXO' : `Pliego ${turn?.to ?? pageNumber} de la revista EXO`}
-                  />
-                  {turn ? (
-                    <CurlingSheet key={`${turn.from}-${turn.to}`} turn={turn} progress={curlProgress} totalPages={document?.numPages ?? 25} />
-                  ) : null}
-                  <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-black/15 shadow-[0_0_12px_2px_rgba(0,0,0,0.12)]" />
-                </div>
-              ) : (
-                <p role="status" className="font-display text-sm uppercase tracking-widest text-exo-cream/70">Cargando revista…</p>
-              )}
+
+        <div ref={frameRef} className="relative mt-8 overflow-hidden border border-exo-cream/20 bg-exo-deep px-2 pb-4 pt-4 shadow-[0_25px_90px_rgba(0,0,0,0.3)] sm:mt-12 sm:p-5 md:mt-14 md:p-7 [&:fullscreen]:flex [&:fullscreen]:flex-col [&:fullscreen]:justify-center [&:fullscreen]:overflow-y-auto">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1 text-exo-cream sm:mb-5">
+            <div className="flex items-center gap-2 font-display text-[0.65rem] uppercase tracking-[0.18em] sm:text-xs">
+              <BookOpen className="size-4 text-exo-red" aria-hidden="true" />
+              EXO · Edición completa
+            </div>
+            <span aria-live="polite" className="font-display text-[0.65rem] uppercase tracking-[0.15em] text-exo-cream/80">
+              {pageLabel} / {PAGE_COUNT}
+            </span>
+          </div>
+
+          <div className={cn('relative overflow-auto', zoom ? 'max-h-[77vh]' : '')}>
+            <div className={cn('flex min-w-0 items-center', zoom ? 'justify-start' : 'justify-center')}>
+              <div
+                role="group"
+                aria-label={'Lector de EXO, ' + pageLabel}
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (event.target !== event.currentTarget) return
+                  if (event.key === 'ArrowRight') { event.preventDefault(); next() }
+                  if (event.key === 'ArrowLeft') { event.preventDefault(); previous() }
+                  if (event.key === 'Home') { event.preventDefault(); jump(1) }
+                  if (event.key === 'End') { event.preventDefault(); jump(PAGE_COUNT) }
+                }}
+                onPointerDown={onPointerDown}
+                onPointerUp={onPointerUp}
+                onPointerCancel={() => { dragRef.current = null }}
+                className={cn('relative shrink-0 touch-pan-y select-none overflow-hidden bg-[#f7edcf] shadow-[0_18px_42px_rgba(0,0,0,0.4)] outline-offset-4 focus-visible:outline-2 focus-visible:outline-exo-red', !zoom && 'cursor-grab active:cursor-grabbing')}
+                style={{
+                  width: zoom ? (desktop ? '155%' : '165%') : '100%',
+                  maxWidth: zoom ? 'none' : desktop ? '1080px' : '600px',
+                  aspectRatio: desktop ? 2 * PAGE_RATIO : PAGE_RATIO,
+                  touchAction: zoom ? 'auto' : 'pan-y pinch-zoom',
+                }}
+              >
+                {assetsAvailable ? (
+                  <AnimatePresence initial={false} mode="popLayout">
+                    <motion.div
+                      key={(desktop ? 'spread-' : 'single-') + page}
+                      className="absolute inset-0 grid"
+                      style={{ gridTemplateColumns: desktop ? 'repeat(2, minmax(0,1fr))' : 'minmax(0,1fr)', transformPerspective: 900 }}
+                      initial={reduced ? false : { opacity: 0.4, x: 15, rotateY: -3 }}
+                      animate={{ opacity: 1, x: 0, rotateY: 0 }}
+                      exit={reduced ? undefined : { opacity: 0, x: -15, rotateY: 3 }}
+                      transition={{ duration, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                      {desktop && page === 1 && <div aria-hidden="true" className="bg-[#102c3d]" />}
+                      {displayedPages.map((number) => <Sheet key={number} number={number} current />)}
+                      {desktop && page === PAGE_COUNT && <div aria-hidden="true" className="bg-[#102c3d]" />}
+                    </motion.div>
+                  </AnimatePresence>
+                ) : (
+                  <div className="absolute inset-0 flex items-center justify-center bg-exo-deep text-center font-display text-sm uppercase tracking-widest text-exo-cream/70" role="status">
+                    Preparando la nueva edición…
+                  </div>
+                )}
+                {desktop && page > 1 && page < PAGE_COUNT && (
+                  <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 z-10 w-2 -translate-x-1/2 bg-gradient-to-r from-black/20 via-[#fcf3d8]/30 to-black/20" />
+                )}
+                {!zoom && (
+                  <>
+                    <button type="button" aria-label="Página anterior" onClick={(event) => { event.stopPropagation(); previous() }}
+                      disabled={page === 1}
+                      className="absolute inset-y-0 left-0 z-20 hidden w-10 items-center justify-start bg-gradient-to-r from-exo-deep/25 to-transparent text-white opacity-0 transition-opacity hover:opacity-100 focus:opacity-100 disabled:hidden sm:flex">
+                      <ChevronLeft className="size-7 drop-shadow-md" />
+                    </button>
+                    <button type="button" aria-label="Página siguiente" onClick={(event) => { event.stopPropagation(); next() }}
+                      disabled={page === PAGE_COUNT}
+                      className="absolute inset-y-0 right-0 z-20 hidden w-10 items-center justify-end bg-gradient-to-l from-exo-deep/25 to-transparent text-white opacity-0 transition-opacity hover:opacity-100 focus:opacity-100 disabled:hidden sm:flex">
+                      <ChevronRight className="size-7 drop-shadow-md" />
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="mt-4 flex flex-col items-center gap-3 text-exo-cream sm:flex-row sm:flex-wrap sm:justify-between">
-            <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start sm:gap-3">
-              <button type="button" aria-label="Página anterior" disabled={pageNumber === 1 || !document} onClick={() => void goAutomatically(-1)} className="flex size-11 shrink-0 items-center justify-center border border-exo-cream/30 disabled:opacity-30"><ChevronLeft className="size-5" /></button>
-              <span aria-live="polite" className="min-w-0 text-center font-display text-[0.68rem] uppercase tracking-wider sm:text-xs sm:tracking-widest">Pliego {pageNumber} / {document?.numPages ?? 25}</span>
-              <button type="button" aria-label="Página siguiente" disabled={!document || pageNumber === document.numPages} onClick={() => void goAutomatically(1)} className="flex size-11 shrink-0 items-center justify-center border border-exo-cream/30 disabled:opacity-30"><ChevronRight className="size-5" /></button>
+          <div className="mt-5 flex flex-col gap-3 sm:mt-6">
+            <div className="flex items-center justify-between gap-2 text-exo-cream">
+              <button type="button" onClick={previous} disabled={page === 1} aria-label="Ir a la página anterior"
+                className="flex size-11 shrink-0 items-center justify-center border border-exo-cream/30 transition-colors hover:bg-exo-cream/10 disabled:opacity-30">
+                <ChevronLeft className="size-5" />
+              </button>
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <input
+                  type="range" min={1} max={PAGE_COUNT} step={1} value={scrub}
+                  aria-label={'Ir a página ' + scrub}
+                  onChange={(event) => setScrub(Number(event.target.value))}
+                  onPointerUp={() => jump(scrub)}
+                  onKeyUp={(event) => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'Enter') jump(scrub) }}
+                  className="h-2 w-full min-w-0 cursor-pointer accent-[#f0b332]"
+                />
+                <span className="w-12 shrink-0 text-right font-display text-xs tabular-nums text-exo-cream/70">{scrub}/{PAGE_COUNT}</span>
+              </div>
+              <button type="button" onClick={next} disabled={page === PAGE_COUNT} aria-label="Ir a la página siguiente"
+                className="flex size-11 shrink-0 items-center justify-center border border-exo-cream/30 transition-colors hover:bg-exo-cream/10 disabled:opacity-30">
+                <ChevronRight className="size-5" />
+              </button>
             </div>
-            <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-start">
-              <button type="button" aria-label={zoom ? 'Reducir' : 'Ampliar'} onClick={() => setZoom((value) => !value)} className="flex size-11 items-center justify-center border border-exo-cream/30">{zoom ? <ZoomOut className="size-5" /> : <ZoomIn className="size-5" />}</button>
-              <button type="button" aria-label={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'} onClick={() => { if (fullscreen) void window.document.exitFullscreen(); else void frameRef.current?.requestFullscreen() }} className="flex size-11 items-center justify-center border border-exo-cream/30">{fullscreen ? <Minimize2 className="size-5" /> : <Maximize2 className="size-5" />}</button>
-              <a href={PDF_URL} download="Revista EXO.pdf" className="inline-flex min-h-11 items-center justify-center gap-2 border border-exo-cream/30 px-3 py-2 font-display text-xs uppercase tracking-wider"><Download className="size-5" /><span>Descargar PDF</span></a>
+
+            <div className="flex flex-wrap items-center justify-center gap-2 text-exo-cream">
+              <button type="button" onClick={() => { setShowIndex((v) => !v); setShowThumbnails(false) }}
+                aria-expanded={showIndex}
+                className="inline-flex min-h-10 items-center gap-2 border border-exo-cream/25 px-3 font-display text-[0.65rem] uppercase tracking-wider transition-colors hover:bg-exo-cream/10">
+                <BookOpen className="size-4" /> Índice
+              </button>
+              <button type="button" onClick={() => { setShowThumbnails((v) => !v); setShowIndex(false); setThumbnailGroup(Math.floor((page - 1) / 12)) }}
+                aria-expanded={showThumbnails}
+                className="inline-flex min-h-10 items-center gap-2 border border-exo-cream/25 px-3 font-display text-[0.65rem] uppercase tracking-wider transition-colors hover:bg-exo-cream/10">
+                <Grid3X3 className="size-4" /> Miniaturas
+              </button>
+              <button type="button" onClick={() => setZoom((v) => !v)}
+                aria-label={zoom ? 'Reducir página' : 'Ampliar página'}
+                className="inline-flex min-h-10 items-center gap-2 border border-exo-cream/25 px-3 font-display text-[0.65rem] uppercase tracking-wider transition-colors hover:bg-exo-cream/10">
+                {zoom ? <ZoomOut className="size-4" /> : <ZoomIn className="size-4" />} {zoom ? 'Reducir' : 'Ampliar'}
+              </button>
+              <button type="button" onClick={() => {
+                if (document.fullscreenElement) void document.exitFullscreen()
+                else void frameRef.current?.requestFullscreen()
+              }} aria-label={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
+                className="inline-flex min-h-10 items-center gap-2 border border-exo-cream/25 px-3 font-display text-[0.65rem] uppercase tracking-wider transition-colors hover:bg-exo-cream/10">
+                {fullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />} <span className="hidden sm:inline">Pantalla</span>
+              </button>
+              <a href={pdfUrl} download="Revista EXO - edicion completa.pdf"
+                className="inline-flex min-h-10 items-center gap-2 border border-exo-cream/25 px-3 font-display text-[0.65rem] uppercase tracking-wider transition-colors hover:bg-exo-cream/10">
+                <Download className="size-4" /> PDF completo
+              </a>
             </div>
           </div>
-          <p className="mx-auto mt-4 max-w-lg px-1 text-center text-xs leading-relaxed text-exo-cream/60">En el móvil, desliza desde una esquina para pasar de hoja o usa las flechas. También puedes ampliar y abrir en pantalla completa.</p>
+
+          <AnimatePresence>
+            {showIndex && (
+              <motion.div key="index" initial={reduced ? false : { height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="mt-4 overflow-hidden border-t border-exo-cream/15 text-exo-cream">
+                <div className="grid grid-cols-2 gap-2 py-4 sm:grid-cols-3 lg:grid-cols-4">
+                  {CHAPTERS.map((chapter) => (
+                    <button type="button" key={chapter.page} onClick={() => jump(chapter.page)}
+                      className="flex min-h-12 items-center justify-between gap-2 border border-exo-cream/15 p-3 text-left text-xs hover:bg-exo-cream/10">
+                      <span>{chapter.label}</span><span className="text-exo-red">{String(chapter.page).padStart(2, '0')}</span>
+                    </button>
+                  ))}
+                </div>
+              </motion.div>
+            )}
+            {showThumbnails && (
+              <motion.div key="thumbnails" initial={reduced ? false : { height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="mt-4 overflow-hidden border-t border-exo-cream/15 text-exo-cream">
+                <div className="grid grid-cols-3 gap-2 py-4 sm:grid-cols-6">
+                  {thumbnails.map((number) => (
+                    <button type="button" key={number} onClick={() => jump(number)}
+                      aria-label={'Abrir página ' + number}
+                      className={cn('group border p-1 transition-colors hover:border-exo-red', displayedPages.includes(number) ? 'border-exo-red' : 'border-exo-cream/20')}>
+                      <img src={PAGE_URL(number)} loading="lazy" decoding="async" width={140} height={180} draggable={false}
+                        alt="" className="aspect-[630/810] w-full object-cover" />
+                      <span className="block py-1 text-center font-display text-xs">{number}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="mb-4 flex items-center justify-between gap-3 font-display text-xs">
+                  <button type="button" disabled={thumbnailGroup === 0} onClick={() => setThumbnailGroup((n) => n - 1)}
+                    className="min-h-10 border border-exo-cream/20 px-4 disabled:opacity-30">Anteriores</button>
+                  <span>{thumbnailStart}–{Math.min(PAGE_COUNT, thumbnailStart + 11)} / {PAGE_COUNT}</span>
+                  <button type="button" disabled={thumbnailStart + 12 > PAGE_COUNT} onClick={() => setThumbnailGroup((n) => n + 1)}
+                    className="min-h-10 border border-exo-cream/20 px-4 disabled:opacity-30">Siguientes</button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <p className="mx-auto mt-4 max-w-2xl text-center text-xs leading-relaxed text-exo-cream/65">
+            {desktop
+              ? 'En computador, usa las flechas del teclado, el índice o la barra de progreso. Amplía para leer los detalles.'
+              : 'En móvil, desliza horizontalmente para pasar páginas. Amplía, consulta el índice o abre el PDF completo.'}
+          </p>
         </div>
       </div>
     </section>
