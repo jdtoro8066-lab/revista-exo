@@ -46,7 +46,7 @@ export type ModelProject = {
   description: string
   material: string
   year: number
-  model: 'matryoshka' | 'ornament' | 'firebird-egg' | 'ivan-prince' | 'koschei' | 'vasilisa'
+  model: 'matryoshka' | 'ornament' | 'firebird-egg' | 'ivan-prince' | 'koschei' | 'vasilisa' | 'baba-yaga' | 'wolf' | 'bird'
   modelUrl?: string
 }
 
@@ -214,6 +214,33 @@ export const models: ModelProject[] = [
     year: 2026,
     model: 'ivan-prince',
     modelUrl: '/models/IVAN_PRINCE_fidelity.glb',
+  },
+  {
+    id: 'baba-yaga-3d',
+    title: 'Baba Yagá',
+    description: 'La bruja del bosque eslavo cobra volumen. Acércate para descubrir los detalles de su rostro y gira la figura para verla desde distintos ángulos.',
+    material: 'Modelo 3D · GLB',
+    year: 2026,
+    model: 'baba-yaga',
+    modelUrl: '/models/baba_yaga.glb',
+  },
+  {
+    id: 'lobo-gris-3d',
+    title: 'El Lobo Gris',
+    description: 'Explora la figura tridimensional del lobo, sus formas y expresiones. Usa el zoom y el giro para apreciar los detalles.',
+    material: 'Modelo 3D · GLB',
+    year: 2026,
+    model: 'wolf',
+    modelUrl: '/models/lobobon.glb',
+  },
+  {
+    id: 'ave-3d',
+    title: 'Ave fantástica',
+    description: 'Una criatura alada del universo visual de EXO, presentada en tres dimensiones para recorrer su silueta y sus detalles.',
+    material: 'Modelo 3D · GLB',
+    year: 2026,
+    model: 'bird',
+    modelUrl: '/models/ave.glb',
   },
   {
     id: 'matryoshka',
