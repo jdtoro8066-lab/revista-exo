@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'public/revista-exo.pdf'
+      - 'scripts/generate-magazine-pages.py'
   workflow_dispatch:
 
 permissions:
@@ -36,11 +37,14 @@ jobs:
           test "$(find public/revista/paginas -name '*.webp' | wc -l)" -eq 52
           test -s public/revista/paginas/001.webp
           test -s public/revista/paginas/052.webp
+          test "$(find public/revista/paginas-hd -name '*.webp' | wc -l)" -eq 52
+          test -s public/revista/paginas-hd/001.webp
+          test -s public/revista/paginas-hd/052.webp
       - name: Save web pages to main
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A -- public/revista/paginas public/revista/manifest.json
+          git add -A -- public/revista/paginas public/revista/paginas-hd public/revista/manifest.json
           if ! git diff --cached --quiet; then
             git commit -m "perf: publish optimized magazine pages for mobile"
             git pull --rebase origin main
