@@ -120,6 +120,8 @@ function Marker({p,color,label,active=true}:{p:Vec;color:string;label:string;act
 function World({
   input, onHUD, run, reduced,
 }: {input:React.MutableRefObject<Controls>;onHUD:(h:HUD)=>void;run:number;reduced:boolean}){
+  const [, forceVisualUpdate] = useState(0)
+  const refreshVisuals = () => forceVisualUpdate(v => v + 1)
   const player=useRef<Vec>({x:0,z:0})
   const horse=useRef<Vec>({...horseStart})
   const shadow=useRef<Vec>({...enemyStart})
@@ -149,6 +151,7 @@ function World({
     life.current=5;defeated.current=false;victory.current=false;cooldown.current=0;invuln.current=0
     lastInteraction.current=input.current.interact;lastSpell.current=input.current.spell;lastMount.current=input.current.mount
     message.current='Visita la cabaña de Vasilisa para recibir tu misión.';initialized.current=true
+    refreshVisuals()
   },[run,input])
   useFrame(({camera,clock},delta)=>{
     if(!initialized.current)return
@@ -182,11 +185,13 @@ function World({
       } else {
         message.current=guide.current?'Explora los marcadores luminosos del mapa.':'Acércate a la cabaña de Vasilisa.'
       }
+      refreshVisuals()
     }
     if(c.mount!==lastMount.current){
       lastMount.current=c.mount
       if(riding.current){riding.current=false;horse.current={...player.current};message.current='Has desmontado del caballo.'}
       else if(distance(player.current,horse.current)<4){riding.current=true;message.current='¡Caballo azul montado!'}
+      refreshVisuals()
     }
     if(c.spell!==lastSpell.current){
       lastSpell.current=c.spell
@@ -195,6 +200,7 @@ function World({
         if(distance(player.current,shadow.current)<7&&!defeated.current){
           defeated.current=true
           message.current='¡La sombra de Koschéi ha sido vencida!'
+          refreshVisuals()
         } else message.current='Un pulso de luz atraviesa el bosque.'
       }
     }
@@ -206,6 +212,7 @@ function World({
         if(!found&&distance(player.current,crystalLocations[i])<2.1){
           collected.current[i]=true
           message.current=['Has encontrado la runa del fuego.','Has encontrado la runa del hielo.','Has encontrado la runa del destino.'][i]
+          refreshVisuals()
         }
       })
     }
@@ -235,7 +242,7 @@ function World({
       ;(spellGlow.current.material as THREE.MeshBasicMaterial).opacity=attackRing.current/.65*.85
     }
     hudTick.current+=dt
-    if(hudTick.current>.18){hudTick.current=0
+    if(hudTick.current>.28){hudTick.current=0
       onHUD({
         x:Math.round(player.current.x),z:Math.round(player.current.z),life:life.current,
         crystals:collected.current.filter(Boolean).length,riding:riding.current,guide:guide.current,
@@ -348,7 +355,7 @@ export default function OpenWorld3D() {
     <div className="relative">
       <div className="relative h-[370px] overflow-hidden bg-[#153747] sm:h-[540px] lg:h-[630px]"
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp} style={{touchAction:'pan-y'}}>
+        onPointerCancel={onPointerUp} style={{touchAction:'none'}}>
         {started&&<Canvas camera={{position:[0,9,11],fov:65,near:.1,far:180}} shadows
           dpr={[1,1.5]} gl={{antialias:true,powerPreference:'default'}} fallback={<p className="p-8 text-center text-white">El navegador no ha podido abrir la escena 3D.</p>}>
           <World run={run} input={controls} onHUD={updateHUD} reduced={reduced}/>
