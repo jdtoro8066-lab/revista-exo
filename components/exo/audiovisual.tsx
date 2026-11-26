@@ -71,10 +71,11 @@ export function Audiovisual({ items }: { items: VideoProject[] }) {
     selectVideo(items[(activeIndex + direction + items.length) % items.length].id)
   }
   const orbitPositions = [
-    { x: 0, y: -105, rotate: -4, scale: 1.09, opacity: 1, zIndex: 4 },
-    { x: 112, y: 1, rotate: 9, scale: 0.87, opacity: 0.78, zIndex: 3 },
-    { x: 0, y: 106, rotate: 4, scale: 0.82, opacity: 0.56, zIndex: 1 },
-    { x: -112, y: 1, rotate: -9, scale: 0.87, opacity: 0.78, zIndex: 2 },
+    { x: 0, y: -124, rotate: -4, scale: 1.04, opacity: 1, zIndex: 5 },
+    { x: 125, y: -39, rotate: 9, scale: 0.82, opacity: 0.82, zIndex: 4 },
+    { x: 79, y: 101, rotate: 4, scale: 0.82, opacity: 0.7, zIndex: 3 },
+    { x: -79, y: 101, rotate: -4, scale: 0.82, opacity: 0.7, zIndex: 2 },
+    { x: -125, y: -39, rotate: -9, scale: 0.82, opacity: 0.82, zIndex: 1 },
   ]
 
   return (
