@@ -141,6 +141,15 @@ export const illustrations: Illustration[] = [
 
 export const videos: VideoProject[] = [
   {
+    id: 'diorama',
+    title: 'Diorama',
+    category: 'Proyecto audiovisual',
+    description: 'Video del proyecto Diorama de EXO.',
+    duration: 'Video',
+    thumbnail: '/exo/portada-01-rusia.png',
+    source: { kind: 'file', src: '/videos/Diorama.mp4' },
+  },
+  {
     id: 'figuras-3d',
     title: 'Figuras 3D',
     category: 'Modelado · Animación 3D',
