@@ -140,14 +140,15 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
     : 'Página ' + page
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (zoom || event.button !== 0) return
+    const target = event.target as HTMLElement
+    if (target.closest('button, a, input') || zoom || event.button !== 0) return
     dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
   }
 
   const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current
     dragRef.current = null
-    if (zoom || !drag || drag.id !== event.pointerId) return
+    if (zoom || !drag || drag.id !== event.pointerId || (event.target as HTMLElement).closest('button, a, input')) return
     const dx = event.clientX - drag.x
     const dy = event.clientY - drag.y
     if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) {
