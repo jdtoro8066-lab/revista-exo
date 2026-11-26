@@ -209,11 +209,11 @@ export function KoscheiIvanChase({
   onMagicRef.current = onMagic
 
   useEffect(() => {
-    const section = stageRef.current?.closest('section')
-    if (!section || !ivanRef.current || !koscheiRef.current) return
+    const stage = stageRef.current
+    if (!stage || !ivanRef.current || !koscheiRef.current) return
     if (reducedMotion) {
-      ivanRef.current.style.transform = 'translate3d(58vw, 0, 0)'
-      koscheiRef.current.style.transform = 'translate3d(15vw, 12px, 0)'
+      ivanRef.current.style.transform = `translate3d(${Math.round(stage.clientWidth * 0.65)}px, ${Math.round(stage.clientHeight * 0.53)}px, 0)`
+      koscheiRef.current.style.transform = `translate3d(${Math.round(stage.clientWidth * 0.28)}px, ${Math.round(stage.clientHeight * 0.58)}px, 0)`
       return
     }
 
@@ -229,11 +229,11 @@ export function KoscheiIvanChase({
       visible = entries[0]?.isIntersecting ?? false
       if (visible && !raf && !document.hidden) raf = requestAnimationFrame(tick)
     }, { rootMargin: '100px 0px' })
-    observer.observe(section)
+    observer.observe(stage)
 
     const trackPointer = (event: globalThis.PointerEvent) => {
       if (event.pointerType === 'touch') return
-      const rect = section.getBoundingClientRect()
+      const rect = stage.getBoundingClientRect()
       if (event.clientX >= rect.left && event.clientX <= rect.right &&
           event.clientY >= rect.top && event.clientY <= rect.bottom) {
         cursor.x = event.clientX - rect.left
@@ -247,8 +247,8 @@ export function KoscheiIvanChase({
           !ivanRef.current || !koscheiRef.current) return
       const dt = previous ? Math.min(time - previous, 45) : 16
       previous = time
-      const width = section.clientWidth
-      const height = section.clientHeight
+      const width = stage.clientWidth
+      const height = stage.clientHeight
       const compact = width < 640
       const travel = Math.min(width * (compact ? 0.18 : 0.27), compact ? 66 : 270)
       const t = time / 1000
@@ -259,12 +259,13 @@ export function KoscheiIvanChase({
         : 0
       const ivanX = Math.max(55, Math.min(width - 55,
         center + Math.sin(t * 0.95) * travel + Math.sin(t * 1.83) * travel * 0.26 + steer))
-      const ivanY = height * (playing ? 0.67 : 0.70) + Math.sin(t * 2.1) * (compact ? 13 : 24)
+      // Keep the artwork clearly inside the actual stage, above its caption.
+      const ivanY = height * (compact ? 0.45 : 0.49) + Math.sin(t * 2.1) * (compact ? 9 : 17)
       const direction = ivanX >= lastIvanX ? 1 : -1
       lastIvanX = ivanX
       const lead = compact ? 78 : 148
       const targetX = ivanX - direction * lead
-      const targetY = ivanY + (compact ? 15 : 32)
+      const targetY = ivanY + (compact ? 8 : 17)
       if (!chaseX) { chaseX = targetX; chaseY = targetY }
       const follow = 1 - Math.exp(-dt / 480)
       chaseX += (targetX - chaseX) * follow
@@ -302,11 +303,11 @@ export function KoscheiIvanChase({
       if (!document.hidden && visible && !raf) raf = requestAnimationFrame(tick)
       if (document.hidden && raf) { cancelAnimationFrame(raf); raf = 0 }
     }
-    section.addEventListener('pointermove', trackPointer, { passive: true })
+    stage.addEventListener('pointermove', trackPointer, { passive: true })
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
       observer.disconnect()
-      section.removeEventListener('pointermove', trackPointer)
+      stage.removeEventListener('pointermove', trackPointer)
       document.removeEventListener('visibilitychange', onVisibility)
       cancelAnimationFrame(raf)
     }
@@ -317,7 +318,8 @@ export function KoscheiIvanChase({
       className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
       <div ref={koscheiRef}
         className="absolute left-0 top-0 will-change-transform"
-        style={{ opacity: playing ? 0.58 : 0.84 }}>
+        style={{ transform: 'translate3d(28vw, 230px, 0)', opacity: playing ? 0.58 : 1 }}
+        >
         <div className="relative h-[125px] w-[98px] -translate-x-1/2 -translate-y-1/2 sm:h-[190px] sm:w-[147px] lg:h-[260px] lg:w-[200px]">
           <div className="absolute inset-[12%] rounded-full bg-fuchsia-600/25 blur-2xl" />
           <Image src="/illustrations/goshei el inmortal.png" alt="" fill
@@ -328,7 +330,8 @@ export function KoscheiIvanChase({
       </div>
       <div ref={ivanRef}
         className="absolute left-0 top-0 will-change-transform"
-        style={{ opacity: playing ? 0.58 : 0.95 }}>
+        style={{ transform: 'translate3d(58vw, 200px, 0)', opacity: playing ? 0.58 : 1 }}
+        >
         <div className="relative h-[120px] w-[94px] -translate-x-1/2 -translate-y-1/2 sm:h-[185px] sm:w-[143px] lg:h-[250px] lg:w-[193px]">
           <div className="absolute inset-[12%] rounded-full bg-amber-400/20 blur-2xl" />
           <Image src="/illustrations/portada exOOo.png" alt="" fill
