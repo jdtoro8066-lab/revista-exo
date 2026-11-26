@@ -29,8 +29,10 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Check FFmpeg video conversion
+      - name: Install and check FFmpeg video conversion
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
           ffmpeg -version | head -1
           ffprobe -version | head -1
       - name: Extract and optimize Diorama clips
