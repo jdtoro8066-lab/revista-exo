@@ -303,11 +303,13 @@ export function KoscheiIvanChase({
       if (!document.hidden && visible && !raf) raf = requestAnimationFrame(tick)
       if (document.hidden && raf) { cancelAnimationFrame(raf); raf = 0 }
     }
-    stage.addEventListener('pointermove', trackPointer, { passive: true })
+    // The overlay is pointer-transparent; pointer tracking belongs to its stage.
+    const pointerSurface = stage.parentElement ?? stage
+    pointerSurface.addEventListener('pointermove', trackPointer, { passive: true })
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
       observer.disconnect()
-      stage.removeEventListener('pointermove', trackPointer)
+      pointerSurface.removeEventListener('pointermove', trackPointer)
       document.removeEventListener('visibilitychange', onVisibility)
       cancelAnimationFrame(raf)
     }
