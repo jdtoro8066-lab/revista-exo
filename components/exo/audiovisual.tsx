@@ -10,22 +10,6 @@ import { cn } from '@/lib/utils'
 import { SectionHeading } from './ornaments'
 
 function VideoCover({ video, sizes, className }: { video: VideoProject; sizes: string; className?: string }) {
-  if (video.id === 'diorama' && video.source.kind === 'file') {
-    return (
-      <video
-        aria-hidden="true"
-        muted
-        playsInline
-        preload="auto"
-        className={className}
-        src={video.source.src + '#t=3'}
-        onLoadedMetadata={(event) => {
-          const element = event.currentTarget
-          element.currentTime = Math.min(3, Math.max(0, element.duration - 0.2))
-        }}
-      />
-    )
-  }
   return <Image src={video.thumbnail} alt="" fill sizes={sizes} className={className} />
 }
 
