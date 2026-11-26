@@ -33,16 +33,16 @@ body{overscroll-behavior:none}
 .avatar[aria-pressed=true]{background:#ecc479;color:#082137}
 #help{position:absolute;right:10px;top:112px;font:11px/1.5 system-ui,sans-serif;color:#fff0d0b8;text-align:right;pointer-events:none}
 #map{width:112px;height:112px;border-radius:50%;border:2px solid #f1c876;background:#092b41d9;box-shadow:0 0 25px #0007}
-@media(max-width:700px){#avatars{bottom:114px;max-width:95%;gap:3px}.avatar{font-size:9px;padding:6px}.box{padding:7px;font-size:10px}#map{width:82px;height:82px}#help{display:none}#bottom{bottom:7px;left:7px;right:7px}#pad{grid-template-columns:repeat(3,43px);grid-template-rows:repeat(2,43px)}#actions{grid-template-columns:repeat(2,53px)}}
+@media(max-width:700px){#avatars{bottom:160px;max-width:95%;gap:3px}.avatar{font-size:9px;padding:6px}.box{padding:7px;font-size:10px}#map{width:82px;height:82px}#help{display:none}#bottom{bottom:7px;left:7px;right:7px}#pad{grid-template-columns:repeat(3,43px);grid-template-rows:repeat(2,43px)}#actions{grid-template-columns:repeat(2,59px)}}
 </style>
 <script type="importmap">{"imports":{"playcanvas":"https://cdn.jsdelivr.net/npm/playcanvas@2.24.0/+esm"}}</script>
 </head>
 <body>
-<canvas id="app" aria-label="Juego 3D de EXO desarrollado con PlayCanvas"></canvas>
-<div id="veil"><div style="font-size:38px;color:#eac579">✧ ❖ ✧</div><h1>EXO · Aldea de los relatos</h1><p>Explora un pequeño mundo en PlayCanvas con los personajes originales de EXO. Habla con Vasilisa, reúne tres runas y descubre el portal.</p><button id="start">Entrar al mundo 3D</button><span id="loading">Motor PlayCanvas · gráficos 3D reales · celular y computador</span></div>
+<canvas id="app" tabindex="0" aria-label="Juego 3D de EXO desarrollado con PlayCanvas"></canvas>
+<div id="veil"><div style="font-size:38px;color:#eac579">✧ ❖ ✧</div><h1>EXO · Aldea de los relatos</h1><p>Explora un mundo PlayCanvas con tus seis modelos originales y dos habitantes nuevos con vestimenta ornamental. La cámara sigue al avatar; hay colisiones con árboles, rocas, cabañas y personajes.</p><button id="start">Entrar al mundo 3D</button><span id="loading">Motor PlayCanvas · gráficos 3D reales · celular y computador</span></div>
 <div class="hud" id="top"><div id="objective" class="box"><b>EXO · ALDEA ENCANTADA</b><div id="quest">Visita a Vasilisa para iniciar tu misión.</div><div id="status">Runas: 0/3 · Hechizos: listo</div></div><canvas id="map" width="180" height="180" aria-label="Minimapa del mundo"></canvas></div>
 <div id="notice" aria-live="polite"></div>
-<div id="help">WASD o flechas: mover · Q/E: cámara<br>Espacio: hechizo · F: hablar · R: reiniciar<br>Arrastra el paisaje para girar la cámara</div>
+<div id="help">WASD o flechas: mover · Q/C: cámara<br>Espacio: hechizo · E/F: hablar · R: reiniciar<br>Arrastra el paisaje para girar la cámara</div>
 <div id="bottom">
  <div id="pad">
   <button class="ctrl" data-key="up" style="grid-column:2;grid-row:1" aria-label="Avanzar">▲</button>
@@ -50,7 +50,14 @@ body{overscroll-behavior:none}
   <button class="ctrl" data-key="down" style="grid-column:2;grid-row:2" aria-label="Retroceder">▼</button>
   <button class="ctrl" data-key="right" style="grid-column:3;grid-row:2" aria-label="Derecha">▶</button>
  </div>
- <div id="actions"><button id="talk" class="ctrl">HABLAR</button><button id="spell" class="ctrl">HECHIZO</button><button id="run" class="ctrl">CORRER</button><button id="restart" class="ctrl">REINICIAR</button></div>
+ <div id="actions">
+ <button id="talk" class="ctrl" aria-label="Hablar o interactuar">E · HABLAR</button>
+ <button id="spell" class="ctrl" aria-label="Lanzar hechizo">✦ HECHIZO</button>
+ <button id="run" class="ctrl" aria-label="Mantener para correr">CORRER</button>
+ <button id="restart" class="ctrl" aria-label="Reiniciar aventura">↺ NUEVO</button>
+ <button class="ctrl" data-key="camera-left" aria-label="Girar cámara a la izquierda">↶ CÁMARA</button>
+ <button class="ctrl" data-key="camera-right" aria-label="Girar cámara a la derecha">CÁMARA ↷</button>
+ </div>
 </div>
 <div id="avatars" role="group" aria-label="Elegir personaje">
  <button class="avatar" data-avatar="ivan" aria-pressed="true">IVÁN</button>
