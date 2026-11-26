@@ -6,7 +6,7 @@ import { AppDownload } from '@/components/exo/app-download'
 import { PdfMagazineReader } from '@/components/exo/pdf-magazine-reader'
 import { IllustrationsGallery } from '@/components/exo/illustrations-gallery'
 import { Audiovisual } from '@/components/exo/audiovisual'
-import { ChaseStory } from '@/components/exo/chase-story'
+import { RoamingChase } from '@/components/exo/roaming-chase'
 import { Experiences3D } from '@/components/exo/experiences-3d'
 import { Projects } from '@/components/exo/projects'
 import { About } from '@/components/exo/about'
@@ -16,13 +16,13 @@ export default function Page() {
   return (
     <MotionProvider>
       <SiteNav />
+      <RoamingChase />
       <main>
         <Hero />
         <AppDownload />
         <PdfMagazineReader issue={currentIssue} />
         <IllustrationsGallery items={illustrations} />
         <Audiovisual items={videos} />
-        <ChaseStory />
         <Experiences3D items={models} />
         <Projects items={projects} />
         <About />
