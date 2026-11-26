@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react'
 import { ChevronLeft, ChevronRight, Maximize2, Play } from 'lucide-react'
 import type { VideoProject } from '@/lib/content'
@@ -46,23 +46,39 @@ function BabaYagaFollower({ reducedMotion }: { reducedMotion: boolean }) {
   const [facing, setFacing] = useState(1)
   const lastX = useRef<number | null>(null)
   const [visible, setVisible] = useState(false)
+  const areaRef = useRef<HTMLDivElement>(null)
 
-  const move = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (reducedMotion || event.pointerType === 'touch') return
-    const bounds = event.currentTarget.getBoundingClientRect()
-    const relativeX = event.clientX - bounds.left
-    const relativeY = event.clientY - bounds.top
+  useEffect(() => {
+    if (reducedMotion) return
+    const onMove = (event: PointerEvent) => {
+      const section = areaRef.current?.closest('section')
+      if (!section || event.pointerType === 'touch') return
+      const rect = section.getBoundingClientRect()
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
+        setVisible(false)
+        lastX.current = null
+        return
+      }
+      moveWithin(event.clientX, event.clientY, rect)
+    }
+    window.addEventListener('pointermove', onMove, { passive: true })
+    return () => window.removeEventListener('pointermove', onMove)
+  }, [reducedMotion])
+
+  const moveWithin = (clientX: number, clientY: number, bounds: DOMRect) => {
+    const relativeX = clientX - bounds.left
+    const relativeY = clientY - bounds.top
     xTarget.set(Math.max(-bounds.width * 0.38, Math.min(bounds.width * 0.38, relativeX - bounds.width / 2)))
     yTarget.set(Math.max(-95, Math.min(110, relativeY - bounds.height * 0.52)))
-    if (lastX.current !== null && Math.abs(event.clientX - lastX.current) > 3) {
-      setFacing(event.clientX > lastX.current ? 1 : -1)
+    if (lastX.current !== null && Math.abs(clientX - lastX.current) > 3) {
+      setFacing(clientX > lastX.current ? 1 : -1)
     }
-    lastX.current = event.clientX
+    lastX.current = clientX
     setVisible(true)
   }
 
   return (
-    <div className="absolute inset-0 z-[1] overflow-hidden" onPointerMove={move} onPointerLeave={() => { setVisible(false); lastX.current = null }}>
+    <div ref={areaRef} className="pointer-events-none absolute inset-0 z-[1] overflow-hidden">
       <motion.div
         aria-hidden="true"
         className="pointer-events-none absolute left-1/2 top-[48%] h-[270px] w-[185px] sm:h-[350px] sm:w-[245px] lg:h-[420px] lg:w-[295px]"
