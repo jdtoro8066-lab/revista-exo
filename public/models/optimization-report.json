@@ -1,0 +1,44 @@
+{
+  "note": "Original files are preserved. Meshopt / optional WebP 94. No mesh simplification or texture resizing.",
+  "models": [
+    {
+      "model": "goshei_inmortal_v1_fidelity.glb",
+      "status": "no safe size improvement",
+      "originalBytes": 11000000
+    },
+    {
+      "model": "vasilisa_fidelity.glb",
+      "status": "no safe size improvement",
+      "originalBytes": 11323624
+    },
+    {
+      "model": "IVAN_PRINCE_fidelity.glb",
+      "status": "no safe size improvement",
+      "originalBytes": 9076308
+    },
+    {
+      "model": "baba_yaga.glb",
+      "status": "optimized",
+      "originalBytes": 13504512,
+      "method": "meshopt",
+      "optimizedBytes": 3401164,
+      "savedPercent": 74.8
+    },
+    {
+      "model": "lobobon.glb",
+      "status": "optimized",
+      "originalBytes": 36561180,
+      "method": "meshopt",
+      "optimizedBytes": 8396368,
+      "savedPercent": 77
+    },
+    {
+      "model": "ave.glb",
+      "status": "optimized",
+      "originalBytes": 45648392,
+      "method": "meshopt",
+      "optimizedBytes": 10639656,
+      "savedPercent": 76.7
+    }
+  ]
+}

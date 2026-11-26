@@ -222,7 +222,7 @@ export const models: ModelProject[] = [
     material: 'Modelo 3D · GLB',
     year: 2026,
     model: 'baba-yaga',
-    modelUrl: '/models/baba_yaga.glb',
+    modelUrl: '/models/baba_yaga_web.glb',
   },
   {
     id: 'lobo-gris-3d',
@@ -231,7 +231,7 @@ export const models: ModelProject[] = [
     material: 'Modelo 3D · GLB',
     year: 2026,
     model: 'wolf',
-    modelUrl: '/models/lobobon.glb',
+    modelUrl: '/models/lobobon_web.glb',
   },
   {
     id: 'ave-3d',
@@ -240,7 +240,7 @@ export const models: ModelProject[] = [
     material: 'Modelo 3D · GLB',
     year: 2026,
     model: 'bird',
-    modelUrl: '/models/ave.glb',
+    modelUrl: '/models/ave_web.glb',
   },
   {
     id: 'matryoshka',
