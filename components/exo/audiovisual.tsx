@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import { useRef, useState } from 'react'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react'
 import { ChevronLeft, ChevronRight, Maximize2, Play } from 'lucide-react'
 import type { VideoProject } from '@/lib/content'
 import { toggleFullscreen } from '@/lib/hooks'
@@ -35,6 +35,58 @@ function MagicReveal({ id }: { id: string }) {
         )
       })}
     </motion.div>
+  )
+}
+
+function BabaYagaFollower({ reducedMotion }: { reducedMotion: boolean }) {
+  const xTarget = useMotionValue(0)
+  const yTarget = useMotionValue(0)
+  const x = useSpring(xTarget, { stiffness: 65, damping: 23, mass: 0.9 })
+  const y = useSpring(yTarget, { stiffness: 65, damping: 23, mass: 0.9 })
+  const [facing, setFacing] = useState(1)
+  const lastX = useRef<number | null>(null)
+  const [visible, setVisible] = useState(false)
+
+  const move = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (reducedMotion || event.pointerType === 'touch') return
+    const bounds = event.currentTarget.getBoundingClientRect()
+    const relativeX = event.clientX - bounds.left
+    const relativeY = event.clientY - bounds.top
+    xTarget.set(Math.max(-bounds.width * 0.38, Math.min(bounds.width * 0.38, relativeX - bounds.width / 2)))
+    yTarget.set(Math.max(-95, Math.min(110, relativeY - bounds.height * 0.52)))
+    if (lastX.current !== null && Math.abs(event.clientX - lastX.current) > 3) {
+      setFacing(event.clientX > lastX.current ? 1 : -1)
+    }
+    lastX.current = event.clientX
+    setVisible(true)
+  }
+
+  return (
+    <div className="absolute inset-0 z-[1] overflow-hidden" onPointerMove={move} onPointerLeave={() => { setVisible(false); lastX.current = null }}>
+      <motion.div
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 top-[48%] h-[270px] w-[185px] sm:h-[350px] sm:w-[245px] lg:h-[420px] lg:w-[295px]"
+        style={{ x, y, translateX: '-50%', translateY: '-50%' }}
+        animate={{ opacity: reducedMotion ? 0.3 : visible ? 0.85 : 0.5 }}
+        transition={{ opacity: { duration: 0.6 } }}
+      >
+        <motion.div
+          className="relative size-full"
+          animate={reducedMotion ? { scaleX: 1 } : { scaleX: facing, rotate: [0, 2, -1, 0], y: [0, -9, 0] }}
+          transition={{ scaleX: { duration: 0.4, ease: 'easeInOut' }, rotate: { duration: 5, repeat: Infinity }, y: { duration: 4, repeat: Infinity } }}
+        >
+          <Image src="/illustrations/babayagaa.png" alt="" fill sizes="(min-width: 1024px) 295px, 245px" className="object-contain drop-shadow-[0_0_24px_rgba(242,190,80,0.5)] [mask-image:radial-gradient(ellipse_65%_68%_at_50%_50%,black_35%,transparent_100%)]" />
+        </motion.div>
+        {!reducedMotion && Array.from({ length: 7 }, (_, index) => (
+          <motion.span
+            key={index}
+            className="absolute left-1/2 top-1/2 size-1.5 rotate-45 bg-[#FBB728] shadow-[0_0_14px_#FBB728]"
+            animate={{ x: [0, (index - 3) * 22], y: [0, -60 - index * 12], opacity: [0, 1, 0], scale: [0.2, 1, 0] }}
+            transition={{ duration: 2.5, repeat: Infinity, delay: index * 0.35 }}
+          />
+        ))}
+      </motion.div>
+    </div>
   )
 }
 
@@ -121,7 +173,8 @@ export function Audiovisual({ items }: { items: VideoProject[] }) {
         }
       `}</style>
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-exo-deep to-transparent" />
-      <div className="relative mx-auto max-w-7xl px-5 md:px-8">
+      <BabaYagaFollower reducedMotion={reducedMotion} />
+      <div className="relative z-[2] mx-auto max-w-7xl px-5 md:px-8">
         <div id="audiovisual-title">
           <SectionHeading
             eyebrow="Movimiento"
