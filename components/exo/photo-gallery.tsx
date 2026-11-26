@@ -1,9 +1,9 @@
 'use client'
 
-import { useState, type PointerEvent } from 'react'
+import { useEffect, useState, type PointerEvent } from 'react'
 import Image from 'next/image'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { Camera, ChevronLeft, ChevronRight, Expand, X } from 'lucide-react'
+import { Camera, ChevronLeft, ChevronRight, Expand, Layers3, X } from 'lucide-react'
 import { SectionHeading } from './ornaments'
 
 const photos = [
@@ -22,11 +22,30 @@ export function PhotoGallery() {
   const reduced = useReducedMotion() ?? false
   const [selected, setSelected] = useState<number | null>(null)
   const [point, setPoint] = useState({ x: 0, y: 0 })
+  const [direction, setDirection] = useState(1)
+  const [galleryMode, setGalleryMode] = useState<'showcase' | 'grid'>('showcase')
+  const [dragStart, setDragStart] = useState<number | null>(null)
   const current = selected === null ? null : photos[selected]
-  const navigate = (direction: number) => {
-    setSelected(prev => prev === null ? null : (prev + direction + photos.length) % photos.length)
+  const navigate = (step: number) => {
+    setDirection(step)
+    setSelected(prev => prev === null ? null : (prev + step + photos.length) % photos.length)
     setPoint({ x: 0, y: 0 })
   }
+  useEffect(() => {
+    if (selected === null) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelected(null)
+      if (event.key === 'ArrowRight') navigate(1)
+      if (event.key === 'ArrowLeft') navigate(-1)
+    }
+    document.addEventListener('keydown', onKey)
+    const before = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = before
+    }
+  }, [selected])
 
   const onMove = (event: PointerEvent<HTMLDivElement>) => {
     if (reduced || selected === null) return
@@ -49,17 +68,74 @@ export function PhotoGallery() {
             description="Una colección de fotografías del diorama y sus figuras tridimensionales. Explora diferentes encuadres, detalles y perspectivas antes de entrar a la galería de modelados 3D."
           />
         </div>
-        <div className="mt-10 grid grid-cols-2 gap-3 md:mt-14 md:grid-cols-3 md:gap-5">
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-y border-[#EAC77C]/25 py-4 md:mt-14">
+          <p className="font-display text-[.7rem] uppercase tracking-[.19em] text-[#F1C77E]">
+            <Layers3 className="mr-2 inline size-4" aria-hidden="true" /> Archivo en movimiento · {photos.length} fotografías
+          </p>
+          <div className="flex gap-2" role="group" aria-label="Presentación de fotografías">
+            <button type="button" onClick={() => setGalleryMode('showcase')} aria-pressed={galleryMode === 'showcase'}
+              className={'border px-3 py-2 font-display text-[.65rem] uppercase tracking-wider transition-colors ' + (galleryMode === 'showcase' ? 'border-[#F2CB84] bg-[#F2CB84] text-[#071B32]' : 'border-[#F2CB84]/40 hover:bg-[#F2CB84]/10')}>
+              Exposición animada
+            </button>
+            <button type="button" onClick={() => setGalleryMode('grid')} aria-pressed={galleryMode === 'grid'}
+              className={'border px-3 py-2 font-display text-[.65rem] uppercase tracking-wider transition-colors ' + (galleryMode === 'grid' ? 'border-[#F2CB84] bg-[#F2CB84] text-[#071B32]' : 'border-[#F2CB84]/40 hover:bg-[#F2CB84]/10')}>
+              Ver todas
+            </button>
+          </div>
+        </div>
+        {galleryMode === 'showcase' && (
+          <div className="relative mt-6 overflow-hidden border border-[#DDB96F]/40 bg-[radial-gradient(ellipse_at_50%_35%,#1D5364_0%,#081A31_76%)] px-4 pb-8 pt-8 sm:px-8 sm:pb-12">
+            <div className="pointer-events-none absolute inset-0 opacity-[.07]"
+              style={{ backgroundImage: 'url(/textures/exo-folklore.png)', backgroundSize: '180px 202px' }} />
+            <p className="relative z-10 text-center font-display text-[.66rem] uppercase tracking-[.3em] text-[#F2CB84]">El archivo cobra vida</p>
+            <div className="relative mx-auto mt-6 flex h-[300px] max-w-5xl items-center justify-center sm:h-[410px] lg:h-[490px]"
+              style={{ perspective: '1100px' }}>
+              {[2, 0, 1].map((slot) => {
+                const id = slot === 0 ? 0 : slot === 1 ? 1 : 2
+                const angle = slot === 0 ? -20 : slot === 1 ? 20 : 0
+                const x = slot === 0 ? '-50%' : slot === 1 ? '50%' : '0%'
+                return (
+                  <motion.button
+                    key={slot}
+                    type="button"
+                    onClick={() => { setDirection(1); setSelected(id) }}
+                    className="group absolute h-[84%] w-[min(52%,285px)] overflow-hidden border-[3px] border-[#F2CB84]/75 bg-[#102f45] shadow-[0_28px_50px_rgba(0,0,0,.55)] focus-visible:outline-4 focus-visible:outline-[#F2CB84] sm:w-[min(42%,350px)]"
+                    style={{ transformStyle: 'preserve-3d', zIndex: slot === 2 ? 3 : 1 }}
+                    initial={reduced ? false : { opacity: 0, y: 90, rotateY: angle * 2, scale: .8 }}
+                    whileInView={{ opacity: 1, y: 0, rotateY: angle, x, scale: slot === 2 ? 1 : .88 }}
+                    whileHover={reduced ? undefined : { y: -15, rotateY: angle * .35, scale: slot === 2 ? 1.03 : .93 }}
+                    viewport={{ once: true, amount: .4 }}
+                    transition={{ duration: reduced ? 0 : .9, delay: reduced ? 0 : slot * .18, type: 'spring', stiffness: 95, damping: 19 }}>
+                    <Image src={photos[id].src} alt={photos[id].title} fill sizes="(min-width: 768px) 33vw, 65vw"
+                      className="object-cover transition-transform duration-700 group-hover:scale-105" />
+                    <span aria-hidden="true" className="pointer-events-none absolute inset-[9px] border border-[#FADEAA]/65" />
+                    <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#061629] via-[#061629]/80 to-transparent px-3 pb-5 pt-14 text-center font-display text-[.65rem] uppercase tracking-[.12em] sm:text-sm">
+                      {photos[id].title}
+                    </span>
+                  </motion.button>
+                )
+              })}
+            </div>
+            <p className="relative mt-3 text-center text-xs text-[#F6ECD3]/70">Selecciona una fotografía para explorar la exposición en movimiento.</p>
+            <button type="button" onClick={() => { setDirection(1); setSelected(0) }}
+              className="relative mx-auto mt-5 flex min-h-11 items-center gap-2 border border-[#F2CB84] px-6 py-3 font-display text-xs uppercase tracking-[.15em] text-[#F2CB84] hover:bg-[#F2CB84] hover:text-[#071B32]">
+              <Expand className="size-4" aria-hidden="true" /> Entrar a la exposición
+            </button>
+          </div>
+        )}
+        <div className={'grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5 ' + (galleryMode === 'grid' ? 'mt-7' : 'mt-8')}>
           {photos.map((photo, index) => (
             <motion.button
               key={photo.src}
               type="button"
-              onClick={() => setSelected(index)}
-              initial={reduced ? false : { opacity: 0, y: 25 }}
-              whileInView={{ opacity: 1, y: 0 }}
+              onClick={() => { setDirection(1); setSelected(index) }}
+              initial={reduced ? false : { opacity: 0, y: 28, rotateX: 12, scale: .95 }}
+              whileInView={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
+              whileHover={reduced ? undefined : { y: -7, rotateY: index % 2 ? 4 : -4, scale: 1.025 }}
               viewport={{ once: true, amount: .12 }}
-              transition={{ delay: reduced ? 0 : (index % 3) * .07, duration: .45 }}
-              className="group relative aspect-[4/5] overflow-hidden border border-[#EAC77C]/35 bg-[#133d50] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F2CC7F] sm:aspect-[5/4]"
+              transition={{ delay: reduced ? 0 : (index % 3) * .08, duration: .55 }}
+              style={{ perspective: '900px', transformStyle: 'preserve-3d' }}
+              className="group relative aspect-[4/5] overflow-hidden border border-[#EAC77C]/35 bg-[#133d50] text-left shadow-[0_10px_30px_rgba(0,0,0,.15)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F2CC7F] sm:aspect-[5/4]"
               aria-label={'Ampliar ' + photo.title}
             >
               <Image src={photo.src} alt={photo.title} fill sizes="(min-width: 768px) 33vw, 50vw"
@@ -96,31 +172,63 @@ export function PhotoGallery() {
           >
             <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center gap-4 overflow-hidden">
               <div
-                className="relative min-h-0 w-full flex-1 overflow-hidden border border-[#F1CB84]/45 bg-[#0B2C44]"
+                className="relative min-h-0 w-full flex-1 touch-pan-y overflow-hidden border border-[#F1CB84]/45 bg-[#0B2C44]"
                 onPointerMove={onMove}
+                onPointerDown={event => setDragStart(event.clientX)}
+                onPointerUp={event => {
+                  if (dragStart !== null && Math.abs(event.clientX - dragStart) > 65) navigate(event.clientX < dragStart ? 1 : -1)
+                  setDragStart(null)
+                }}
+                onPointerCancel={() => setDragStart(null)}
                 onPointerLeave={() => setPoint({ x: 0, y: 0 })}
-                onPointerCancel={() => setPoint({ x: 0, y: 0 })}
-                style={{ touchAction: 'pan-y', perspective: '1100px' }}
+                style={{ touchAction: 'pan-y', perspective: '1400px' }}
               >
-                {/* Restrained image-depth study: the original photograph is unchanged;
-                    the backdrop and foreground move independently rather than
-                    covering the image with unrelated fantasy illustrations. */}
-                <motion.div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -inset-[10%] scale-110 opacity-35 blur-[18px]"
-                  animate={reduced ? undefined : { x: point.x * 13, y: point.y * 8 }}
-                  transition={{ type: 'spring', stiffness: 85, damping: 24 }}
-                >
-                  <Image src={current.src} alt="" fill sizes="100vw" className="object-cover" />
-                </motion.div>
-                <motion.div
-                  className="absolute inset-[3%]"
-                  animate={reduced ? undefined : { x: -point.x * 9, y: -point.y * 6 }}
-                  transition={{ type: 'spring', stiffness: 85, damping: 24 }}
-                >
-                  <Image src={current.src} alt={current.title} fill sizes="(min-width: 1024px) 80vw, 100vw" className="object-contain" priority />
-                </motion.div>
-                <div className="pointer-events-none absolute inset-[11px] border border-[#F0CB81]/40" aria-hidden="true" />
+                <AnimatePresence initial={false} mode="popLayout" custom={direction}>
+                  <motion.div
+                    key={current.src}
+                    custom={direction}
+                    initial={reduced ? false : { opacity: 0, rotateY: direction * 40, x: direction * 180, scale: .84, filter: 'blur(12px)' }}
+                    animate={{ opacity: 1, rotateY: 0, x: 0, scale: 1, filter: 'blur(0px)' }}
+                    exit={reduced ? undefined : { opacity: 0, rotateY: -direction * 35, x: -direction * 180, scale: .88, filter: 'blur(10px)' }}
+                    transition={{ duration: reduced ? 0 : .78, ease: [.22, 1, .36, 1] }}
+                    className="absolute inset-0"
+                    style={{ backfaceVisibility: 'hidden', transformStyle: 'preserve-3d' }}
+                  >
+                    <motion.div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -inset-[12%] opacity-40 blur-[24px]"
+                      animate={reduced ? undefined : { x: point.x * 16, y: point.y * 11 }}
+                      transition={{ type: 'spring', stiffness: 70, damping: 20 }}
+                    >
+                      <Image src={current.src} alt="" fill sizes="100vw" className="object-cover" />
+                    </motion.div>
+                    <motion.div
+                      className="absolute inset-[3%]"
+                      animate={reduced ? undefined : { x: -point.x * 9, y: -point.y * 6 }}
+                      transition={{ type: 'spring', stiffness: 80, damping: 22 }}
+                    >
+                      <Image src={current.src} alt={current.title} fill sizes="(min-width: 1024px) 80vw, 100vw" className="object-contain" priority />
+                    </motion.div>
+                  </motion.div>
+                </AnimatePresence>
+                <div aria-hidden="true" className="pointer-events-none absolute inset-[11px] border border-[#F0CB81]/40" />
+                <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center">
+                  <span className="bg-[#071b31]/80 px-3 py-2 text-center font-display text-[.65rem] uppercase tracking-wider text-[#F6ECD3]/85">
+                    Desliza para cambiar · Mueve para descubrir profundidad
+                  </span>
+                </div>
+              </div>
+              <div className="flex w-full max-w-xl items-center justify-center gap-1.5" role="group" aria-label="Seleccionar una fotografía">
+                {photos.map((photo, index) => (
+                  <button
+                    key={photo.src}
+                    type="button"
+                    onClick={() => { setDirection(index > selected! ? 1 : -1); setSelected(index); setPoint({x:0,y:0}) }}
+                    aria-label={'Ver ' + photo.title}
+                    aria-pressed={index === selected}
+                    className={'h-1.5 rounded-full transition-all duration-300 ' + (index === selected ? 'w-10 bg-[#F2CB84]' : 'w-4 bg-[#F6ECD3]/35 hover:bg-[#F2CB84]/70')}
+                  />
+                ))}
               </div>
               <div className="flex w-full flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
                 <span className="font-display uppercase tracking-[.16em] text-[#F1C77E]">{current.title}</span>
