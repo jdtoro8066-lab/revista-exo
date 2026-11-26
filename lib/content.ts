@@ -65,7 +65,7 @@ export const currentIssue: MagazineIssue = {
   country: 'Rusia',
   title: 'EXO',
   tagline: 'Donde habitan los relatos antiguos',
-  pdfUrl: null,
+  pdfUrl: '/revista-exo.pdf',
   pages: [
     { src: '/exo/portada-01-rusia.png', alt: 'Portada de EXO N.º 01 Rusia: jinete sobre caballo azul con capa roja', width: 832, height: 1076 },
     { src: '/pages/pagina-02.png', alt: 'Página interior dedicada a Iván Bilibin con ilustración del Pájaro de Fuego', width: 896, height: 1200 },
