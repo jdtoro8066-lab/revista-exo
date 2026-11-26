@@ -38,14 +38,19 @@ function MagicReveal({ id }: { id: string }) {
   )
 }
 
-function BabaYagaFollower({ reducedMotion, onSpell }: { reducedMotion: boolean; onSpell: () => void }) {
+function BabaYagaFollower({ reducedMotion, onSpell, playing }: { reducedMotion: boolean; onSpell: () => void; playing: boolean }) {
   const xTarget = useMotionValue(-180)
   const yTarget = useMotionValue(20)
   const x = useSpring(xTarget, { stiffness: 23, damping: 19, mass: 1.6 })
   const y = useSpring(yTarget, { stiffness: 23, damping: 19, mass: 1.6 })
   const [facing, setFacing] = useState(1)
   const [casting, setCasting] = useState(false)
-  const [wandering, setWandering] = useState(true)
+  const [defending, setDefending] = useState(false)
+  const [attack, setAttack] = useState(0)
+  const [ghostCursor, setGhostCursor] = useState({ x: 0, y: 0 })
+  const defenseUntil = useRef(0)
+  const playingRef = useRef(playing)
+  playingRef.current = playing
   const areaRef = useRef<HTMLDivElement>(null)
   const cursorRef = useRef<{ x: number; y: number; time: number } | null>(null)
   const lastX = useRef(-180)
@@ -70,14 +75,14 @@ function BabaYagaFollower({ reducedMotion, onSpell }: { reducedMotion: boolean; 
       const section = areaRef.current?.closest('section')
       if (!section) return
       const width = section.clientWidth
+      if (Date.now() < defenseUntil.current) return
+      if (playingRef.current) { moveTo(width < 640 ? -width * 0.3 : -width * 0.4, -75); return }
       const follow = cursorRef.current && Date.now() - cursorRef.current.time < 5000 && tick % 4 === 1
       if (follow && cursorRef.current) {
-        setWandering(false)
         // Keep a generous distance from the pointer instead of covering it.
         const offset = cursorRef.current.x > 0 ? -190 : 190
         moveTo(cursorRef.current.x + offset, cursorRef.current.y + 65)
       } else {
-        setWandering(true)
         const radius = Math.min(width * 0.25, 240)
         moveTo(Math.sin(tick * 1.12) * radius, Math.cos(tick * 0.83) * 70)
       }
@@ -88,15 +93,38 @@ function BabaYagaFollower({ reducedMotion, onSpell }: { reducedMotion: boolean; 
       }
     }
     const onMove = (event: PointerEvent) => {
+      if (Date.now() < defenseUntil.current) return
       if (event.pointerType === 'touch') return
       const rect = areaRef.current?.closest('section')?.getBoundingClientRect()
       if (!rect || event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) return
       cursorRef.current = { x: event.clientX - rect.left - rect.width / 2, y: event.clientY - rect.top - rect.height * 0.46, time: Date.now() }
     }
+    const onAttack = (event: PointerEvent) => {
+      if (reducedMotion || playingRef.current || event.pointerType === 'touch' || Date.now() < defenseUntil.current) return
+      const section = areaRef.current?.closest('section')
+      if (!section || !section.contains(event.target as Node)) return
+      const target = event.target as HTMLElement
+      if (target.closest('button, a, video, iframe, input, select, textarea, [role="button"]')) return
+      const rect = section.getBoundingClientRect()
+      const characterX = rect.left + rect.width / 2 + x.get()
+      const characterY = rect.top + rect.height * 0.46 + y.get()
+      if (Math.hypot(event.clientX - characterX, event.clientY - characterY) > 175) return
+      event.preventDefault()
+      setAttack(v => v + 1)
+      setDefending(true)
+      setCasting(true)
+      setGhostCursor({ x: event.clientX - rect.left, y: event.clientY - rect.top })
+      defenseUntil.current = Date.now() + 3000
+      moveTo((event.clientX - rect.left - rect.width / 2) * -0.55, -60)
+      onSpellRef.current()
+      window.setTimeout(() => { setDefending(false); setCasting(false) }, 3000)
+    }
     window.addEventListener('pointermove', onMove, { passive: true })
+    const sectionForAttack = areaRef.current?.closest('section')
+    sectionForAttack?.addEventListener('pointerdown', onAttack)
     const interval = window.setInterval(roam, 2700)
     roam()
-    return () => { window.removeEventListener('pointermove', onMove); window.clearInterval(interval) }
+    return () => { window.removeEventListener('pointermove', onMove); sectionForAttack?.removeEventListener('pointerdown', onAttack); window.clearInterval(interval) }
   }, [reducedMotion, xTarget, yTarget])
 
   return (
@@ -105,6 +133,8 @@ function BabaYagaFollower({ reducedMotion, onSpell }: { reducedMotion: boolean; 
         aria-hidden="true"
         className="pointer-events-none absolute left-1/2 top-[46%] h-[260px] w-[180px] sm:h-[350px] sm:w-[245px] lg:h-[440px] lg:w-[305px]"
         style={{ x, y, translateX: '-50%', translateY: '-50%' }}
+        animate={{ scale: playing ? 0.6 : 1, opacity: playing ? 0.55 : 1 }}
+        transition={{ duration: 1.1 }}
       >
         <motion.div
           className="relative size-full"
@@ -124,6 +154,16 @@ function BabaYagaFollower({ reducedMotion, onSpell }: { reducedMotion: boolean; 
             transition={{ duration: casting ? 1.3 : 2.8, repeat: Infinity, delay: index * 0.19 }} />
         ))}
       </motion.div>
+      {defending && !playing && (
+        <motion.div key={attack} aria-hidden="true" className="pointer-events-none absolute z-50"
+          style={{ left: ghostCursor.x, top: ghostCursor.y }}
+          initial={{ opacity: 1, scale: 1 }}
+          animate={{ x: [0, -65, 55, -40, 0], y: [0, -95, -125, -65, 0], rotate: [0, -35, 40, -20, 0], opacity: [1, 1, 1, 1, 0] }}
+          transition={{ duration: 3, ease: 'easeInOut' }}>
+          <span className="block text-3xl drop-shadow-[0_0_16px_#FBB728]">✦</span>
+          <span className="absolute left-6 top-0 whitespace-nowrap text-xs font-bold text-[#FBB728]">¡Baba Yagá se defiende!</span>
+        </motion.div>
+      )}
     </div>
   )
 }
@@ -221,7 +261,7 @@ export function Audiovisual({ items }: { items: VideoProject[] }) {
             initial={{ opacity: 0 }} animate={{ opacity: [0, 0.9, 0] }} exit={{ opacity: 0 }} transition={{ duration: 2.3 }} />
         )}
       </AnimatePresence>
-      <BabaYagaFollower reducedMotion={reducedMotion} onSpell={() => setSpellCount(value => value + 1)} />
+      <BabaYagaFollower reducedMotion={reducedMotion} playing={playing} onSpell={() => setSpellCount(value => value + 1)} />
       <div className="relative z-[2] mx-auto max-w-7xl px-5 md:px-8">
         <div id="audiovisual-title">
           <SectionHeading
