@@ -10,8 +10,14 @@ const ForestChamber3D = dynamic(() => import('./heart-forest-3d'), {
   ssr:false,
   loading:()=><div className="flex h-[340px] items-center justify-center bg-[#071b36] font-display text-sm uppercase tracking-widest text-[#f5d38e] sm:h-[480px]">Abriendo el portal 3D…</div>,
 })
+const OpenWorld3D = dynamic(() => import('./open-world-3d'), {
+  ssr: false,
+  loading: () => <div className="flex h-[370px] items-center justify-center bg-[#123745] font-display text-sm uppercase tracking-wider text-[#f7cd81] sm:h-[540px]">Preparando el mundo abierto…</div>,
+})
+
 export function HeartForestGame() {
   const reduced=useReducedMotion()??false
+  const [mode,setMode]=useState<'open'|'classic'>('open')
   const [stage,setStage]=useState<'forest'|'chamber'|'victory'>('forest')
   const [result,setResult]=useState<ForestResult>({relics:0,hearts:4,enemies:0})
   const [run,setRun]=useState(0)
@@ -32,10 +38,25 @@ export function HeartForestGame() {
             El corazón del bosque
           </h2>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-[#f6ecd3]/75 sm:text-lg">
-            Una aventura original que une dos mundos. Explora un bosque encantado en 2D, reúne tres reliquias y cruza un portal hacia una cámara 3D para romper la maldición de Koschéi.
+            Explora libremente una región 3D inspirada en los cuentos rusos: camina, cabalga, conoce a Vasilisa, cumple misiones y combate con magia. También puedes jugar la aventura clásica 2D + 3D.
           </p>
         </div>
-        <div className="mx-auto max-w-5xl overflow-hidden border border-[#e9c779]/55 bg-[#081c32] shadow-[0_30px_90px_rgba(0,0,0,.45)]">
+        <div className="mx-auto mb-5 flex max-w-5xl flex-wrap justify-center gap-2" role="group" aria-label="Elegir modalidad del videojuego">
+          <button type="button" onClick={() => setMode('open')} aria-pressed={mode==='open'}
+            className={'min-h-12 border px-5 font-display text-xs font-semibold uppercase tracking-wider transition-colors ' +
+              (mode==='open' ? 'border-[#f7cd81] bg-[#f7cd81] text-[#071b32]' : 'border-[#f6ecd3]/40 bg-[#102d46] text-[#f6ecd3] hover:bg-[#1b485b]')}>
+            Mundo abierto 3D · Nuevo
+          </button>
+          <button type="button" onClick={() => setMode('classic')} aria-pressed={mode==='classic'}
+            className={'min-h-12 border px-5 font-display text-xs font-semibold uppercase tracking-wider transition-colors ' +
+              (mode==='classic' ? 'border-[#91e0dc] bg-[#91e0dc] text-[#071b32]' : 'border-[#f6ecd3]/40 bg-[#102d46] text-[#f6ecd3] hover:bg-[#1b485b]')}>
+            Aventura 2D + 3D
+          </button>
+        </div>
+        {mode==='open' && <div className="mx-auto max-w-6xl overflow-hidden border border-[#e9c779]/55 bg-[#081c32] shadow-[0_30px_90px_rgba(0,0,0,.45)]">
+          <OpenWorld3D />
+        </div>}
+        {mode==='classic' && <div className="mx-auto max-w-5xl overflow-hidden border border-[#e9c779]/55 bg-[#081c32] shadow-[0_30px_90px_rgba(0,0,0,.45)]">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e9c779]/25 bg-[#102b43] px-4 py-3 font-display text-[11px] uppercase tracking-[.15em] sm:px-6">
             <div className="flex flex-wrap items-center gap-3">
               <span className={stage==='forest'?'text-[#f9ce80]':'text-[#f6ecd3]/50'}><Compass className="mr-1 inline size-4"/> I · Bosque 2D</span>
@@ -93,8 +114,9 @@ export function HeartForestGame() {
             )}
           </AnimatePresence>
         </div>
+        }
         <p className="mx-auto mt-5 max-w-3xl text-center text-xs leading-6 text-[#f6ecd3]/55">
-          Primera versión jugable de EXO. Los enemigos siguen al personaje cuando se acerca; los hechizos despejan el camino. La aventura usa los controles del navegador y no solicita datos personales.
+          Prototipo jugable dentro de EXO: una región 3D explorable, cámara en tercera persona, caballo, NPC, misiones y hechizos. También conserva la aventura 2D + 3D original. No es un mundo del tamaño de GTA y no solicita datos personales.
         </p>
       </div>
     </section>
