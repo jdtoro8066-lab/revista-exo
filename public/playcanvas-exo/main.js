@@ -21,13 +21,18 @@ const xz = (x,z) => ({x,z})
 const runes = [xz(15,-13),xz(-16,13),xz(19,19)]
 const runeColors = [new pc.Color(1,.73,.25),new pc.Color(.34,.9,.92),new pc.Color(.95,.5,.79)]
 const npcs = [{id:'vasilisa',x:-13,z:-12},{id:'wolf',x:-12,z:16},{id:'baba',x:18,z:-17},{id:'bird',x:18,z:16}]
+const newCharacters = [
+  {id:'guardiana',name:'La guardiana del bordado',x:9,z:-22,primary:'#1d747a',trim:'#e8bb6c',accent:'#c8598d'},
+  {id:'tejedor',name:'El tejedor de runas',x:-21,z:4,primary:'#713e72',trim:'#dfc98e',accent:'#53c3c9'},
+]
+const COLLIDER_RADIUS=.66
+const ROCKS=[]
 const state = {
   started:false, ready:false, avatar:'ivan', x:0, z:7, heading:180, yaw:0,
   runes:[false,false,false], quest:false, completed:false, pulse:0,
-  cooldown:0, talk:false, time:0, inputs:new Set(), entities:new Map(), disposed:false,
+  cooldown:0, talk:false, time:0, inputs:new Set(), entities:new Map(), disposed:false, grounded:true, headingOffset:180,
 }
-let app, camera, avatarRoot, portalOrb, pulseEntity, loadedCount=0
-const WIDTH = 32
+let app, camera, avatarRoot, portalOrb, pulseEntity
 const dist = (x,z,a,b) => Math.hypot(x-a,z-b)
 function message(text, ms=2600) {
   notice.textContent=text
@@ -82,6 +87,31 @@ function cottage(x,z,color='#96633f'){
   const window=box('ventana',x-1.4,2,z+2.16,.8,.7,.1,'#e8bb70')
   window.render.material=mat('#e8bb70',.7)
 }
+/** New costumed inhabitants are original geometry, inspired by EXO's gold,
+ * turquoise and magenta ornament language. Original GLB characters remain unchanged. */
+function makeNewCharacter(info){
+  const root=new pc.Entity(info.name)
+  root.setPosition(info.x,0,info.z)
+  app.root.addChild(root)
+  // Silhouette: layered folk dress / tunic, ornamental headdress and woven belt.
+  const skirt=primitive('vestimenta','cone',0,1.08,0,1.75,2.1,1.75,info.primary,0,root)
+  skirt.setEulerAngles(0,45,0)
+  primitive('capa','cone',0,1.62,-.35,1.58,2.35,1.22,info.accent,0,root)
+  primitive('rostro','sphere',0,2.64,0,.72,.78,.67,'#dba88b',0,root)
+  const hat=primitive('tocado','cone',0,3.16,0,1.18,1.2,1.1,info.primary,0,root)
+  hat.setEulerAngles(0,45,0)
+  box('banda de oro',0,2.02,.52,1.16,.16,.16,info.trim,root)
+  box('pechera ornamental',0,1.63,.59,.38,.8,.13,info.trim,root)
+  const gem=box('rombo central',0,1.68,.7,.29,.29,.13,info.accent,root)
+  gem.setEulerAngles(0,0,45)
+  for(let i=0;i<3;i++){
+    const z=.61+i*.06
+    box('bordado',(-.65+i*.65),.93,z,.14,.3,.1,info.trim,root)
+  }
+  const glow=new pc.Entity('halo ornamental')
+  glow.addComponent('light',{type:'omni',color:new pc.Color(.6,.85,.75),intensity:.6,range:4})
+  glow.setLocalPosition(0,2.5,0);root.addChild(glow)
+}
 function shrine(){
   primitive('altar','cylinder',0,.25,0,5,.5,5,'#47636b')
   primitive('altar interior','cylinder',0,.55,0,4.2,.13,4.2,'#bc9459')
@@ -104,15 +134,19 @@ function createWorld(){
     const x=Math.sin(a)*r,z=Math.cos(a)*r
     if(Math.abs(x)<5||Math.abs(z)<5)continue
     if(npcs.some(n=>dist(x,z,n.x,n.z)<5))continue
+    if(newCharacters.some(n=>dist(x,z,n.x,n.z)<5))continue
     if(runes.some(n=>dist(x,z,n.x,n.z)<4))continue
     if([[-17,-18],[18,-16],[-14,20]].some(n=>dist(x,z,n[0],n[1])<6))continue
     spots.push(xz(x,z));tree(x,z,.7+(i%4)*.12)
   }
   for(let i=0;i<24;i++){
     const a=i*2.2,r=12+(i%4)*5,x=Math.cos(a)*r,z=Math.sin(a)*r
-    primitive('roca','sphere',x,.28,z,.7+(i%3)*.25,.57,.85,'#758581')
+    const size=.7+(i%3)*.25
+    ROCKS.push({x,z,r:size*.9})
+    primitive('roca','sphere',x,.28,z,size,.57,size,'#758581')
   }
   state.treeSpots=spots
+  newCharacters.forEach(makeNewCharacter)
   state.runeEntities=runes.map((p,i)=>{
     primitive('pedestal','cylinder',p.x,.3,p.z,1.9,.6,1.9,'#3f6169')
     const e=primitive('runa','sphere',p.x,1.8,p.z,.8,1.15,.8,runeColors[i],1.9)
@@ -230,14 +264,29 @@ async function selectAvatar(id){
     avatarRoot.addChild(duplicate)
   }else fallbackCharacter(avatarRoot,0,0)
 }
+/** Capsule-like footprint against simplified obstacles. Use X/Z separation so
+ * the avatar slides along walls instead of freezing on diagonal movement. */
 function canMove(x,z){
-  if(Math.abs(x)>30||Math.abs(z)>30)return false
-  if([[-17,-18],[18,-16],[-14,20]].some(([a,b])=>Math.abs(x-a)<3.1&&Math.abs(z-b)<2.8))return false
-  return !(state.treeSpots||[]).some(p=>dist(x,z,p.x,p.z)<1.25)
+  if(Math.abs(x)>32-COLLIDER_RADIUS||Math.abs(z)>32-COLLIDER_RADIUS)return false
+  const insideBox=(cx,cz,hx,hz)=>{
+    const px=Math.max(cx-hx,Math.min(x,cx+hx))
+    const pz=Math.max(cz-hz,Math.min(z,cz+hz))
+    return dist(x,z,px,pz)<COLLIDER_RADIUS
+  }
+  if([[-17,-18],[18,-16],[-14,20]].some(([a,b])=>insideBox(a,b,2.55,2.25)))return false
+  if((state.treeSpots||[]).some(p=>dist(x,z,p.x,p.z)<1.08+COLLIDER_RADIUS))return false
+  if(ROCKS.some(p=>dist(x,z,p.x,p.z)<p.r+COLLIDER_RADIUS))return false
+  if(npcs.some(n=>dist(x,z,n.x,n.z)<1.2+COLLIDER_RADIUS))return false
+  if(newCharacters.some(n=>dist(x,z,n.x,n.z)<1.1+COLLIDER_RADIUS))return false
+  return true
 }
 function interact(){
   if(!state.started)return
-  if(dist(state.x,state.z,-13,-12)<5.2){
+  if(dist(state.x,state.z,newCharacters[0].x,newCharacters[0].z)<5){
+    message('Guardiana: la geometría de la ropa protege las historias de EXO.',4000)
+  }else if(dist(state.x,state.z,newCharacters[1].x,newCharacters[1].z)<5){
+    message('Tejedor: cada rombo del bordado guarda un recuerdo.',4000)
+  }else if(dist(state.x,state.z,-13,-12)<5.2){
     state.quest=true
     message('Vasilisa: encuentra las tres runas y vuelve al altar del bosque.',4200)
   } else if(dist(state.x,state.z,-12,16)<5.2){
@@ -269,6 +318,7 @@ function drawMap(){
   mapCtx.strokeStyle='#b7aa77';mapCtx.lineWidth=13;mapCtx.beginPath();mapCtx.arc(90,90,35,0,Math.PI*2);mapCtx.stroke()
   const mark=(x,z,col,r=5)=>{mapCtx.fillStyle=col;mapCtx.beginPath();mapCtx.arc(90+x*2.25,90+z*2.25,r,0,Math.PI*2);mapCtx.fill()}
   npcs.forEach(n=>mark(n.x,n.z,'#d8a8db',4))
+  newCharacters.forEach(n=>mark(n.x,n.z,'#f7cc79',4))
   runes.forEach((p,i)=>{if(!state.runes[i])mark(p.x,p.z,['#ffd077','#8af0f0','#f7a6e5'][i],5)})
   mark(0,0,'#f6cf82',5)
   mark(state.x,state.z,'#fff',6)
@@ -280,7 +330,7 @@ function update(dt){
   const r=Number(keys.has('right'))-Number(keys.has('left'))
   const f=Number(keys.has('up'))-Number(keys.has('down'))
   const length=Math.hypot(r,f)
-  const speed=keys.has('run')?9:5.4
+  const speed=keys.has('run')?8.4:5.1
   if(length){
     const dx=(Math.cos(state.yaw)*r+Math.sin(state.yaw)*f)/length
     const dz=(Math.sin(state.yaw)*r-Math.cos(state.yaw)*f)/length
@@ -292,9 +342,9 @@ function update(dt){
   if(keys.has('camera-left'))state.yaw-=dt*1.2
   if(keys.has('camera-right'))state.yaw+=dt*1.2
   avatarRoot.setPosition(state.x,0,state.z)
-  avatarRoot.setEulerAngles(0,state.heading,0)
+  avatarRoot.setEulerAngles(0,state.heading+state.headingOffset,0)
   const target=new pc.Vec3(state.x+Math.sin(state.yaw)*10,7,state.z+Math.cos(state.yaw)*10)
-  camera.setPosition(new pc.Vec3().lerp(camera.getPosition(),target,Math.min(1,dt*4.5)))
+  camera.setPosition(new pc.Vec3().lerp(camera.getPosition(),target,1-Math.exp(-dt*7)))
   camera.lookAt(state.x,1.6,state.z)
   if(portalOrb){
     portalOrb.rotate(0,dt*45,dt*11)
@@ -354,6 +404,7 @@ function attachControls(){
   })
   canvas.addEventListener('pointerup',()=>drag=null)
   canvas.addEventListener('pointercancel',()=>drag=null)
+  canvas.addEventListener('lostpointercapture',()=>drag=null)
   document.getElementById('talk').onclick=interact
   document.getElementById('spell').onclick=spell
   document.getElementById('restart').onclick=reset
