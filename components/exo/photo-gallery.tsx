@@ -29,7 +29,7 @@ export function PhotoGallery() {
   const [showcaseDrag, setShowcaseDrag] = useState(0)
   const [viewerDrag, setViewerDrag] = useState(0)
   const gestureStart = useRef<{ x: number; y: number } | null>(null)
-  const suppressTap = useRef(false)
+  const lastSwipeAt = useRef(0)
   const current = selected === null ? null : photos[selected]
   const moveShowcase = (step: number) => {
     setWheelStep(prev => prev + step)
@@ -62,7 +62,7 @@ export function PhotoGallery() {
     if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.1) {
       if (inViewer) navigate(dx < 0 ? 1 : -1)
       else moveShowcase(dx < 0 ? 1 : -1)
-      suppressTap.current = true
+      lastSwipeAt.current = Date.now()
     }
     if (inViewer) setViewerDrag(0)
     else setShowcaseDrag(0)
@@ -126,23 +126,23 @@ export function PhotoGallery() {
           </div>
         </div>
         {galleryMode === 'showcase' && (
-          <div className="relative mt-6 overflow-hidden border border-[#DDB96F]/40 bg-[radial-gradient(ellipse_at_50%_35%,#1D5364_0%,#081A31_76%)] px-4 pb-8 pt-8 sm:px-8 sm:pb-12">
+          <div className="relative mt-6 overflow-hidden border border-[#DDB96F]/40 bg-[radial-gradient(ellipse_at_50%_35%,#1D5364_0%,#081A31_76%)] px-2 pb-8 pt-8 sm:px-8 sm:pb-12">
             <div className="pointer-events-none absolute inset-0 opacity-[.07]"
               style={{ backgroundImage: 'url(/textures/exo-folklore.png)', backgroundSize: '180px 202px' }} />
             <p className="relative z-10 text-center font-display text-[.66rem] uppercase tracking-[.3em] text-[#F2CB84]">El archivo cobra vida</p>
             <div
-              className="relative mx-auto mt-6 h-[320px] max-w-5xl overflow-visible sm:h-[425px] lg:h-[505px]"
+              className="relative mx-auto mt-6 h-[355px] w-full max-w-5xl overflow-visible sm:h-[465px] lg:h-[550px]"
               onTouchStart={startGesture}
               onTouchMove={event => updateGesture(event, false)}
               onTouchEnd={event => endGesture(event, false)}
               onTouchCancel={() => { gestureStart.current = null; setShowcaseDrag(0) }}
-              style={{ perspective: '1050px', touchAction: 'pan-y' }}
+              style={{ perspective: '1250px', perspectiveOrigin: '50% 50%', touchAction: 'pan-y' }}
               aria-label="Carrusel de fotografías que gira en tres dimensiones"
             >
               {/* Each image is a face of a REAL 3D carousel. The entire ring
                   rotates in Y, so photos visibly turn into/out of view. */}
               <motion.div
-                className="absolute inset-0 [--photo-radius:180px] sm:[--photo-radius:290px] lg:[--photo-radius:370px]"
+                className="absolute inset-0 [--photo-radius:270px] sm:[--photo-radius:400px] lg:[--photo-radius:520px]"
                 style={{ transformStyle: 'preserve-3d' }}
                 animate={{ rotateY: reduced ? -wheelStep * 40 : -wheelStep * 40 + showcaseDrag / 5 }}
                 transition={{ type: 'spring', stiffness: reduced ? 400 : 95, damping: reduced ? 40 : 20, mass: .9 }}
@@ -155,13 +155,14 @@ export function PhotoGallery() {
                       key={photo.src}
                       type="button"
                       onClick={() => {
-                        if (suppressTap.current) { suppressTap.current = false; return }
+                        if (Date.now() - lastSwipeAt.current < 450) return
                         if (isFront) { setDirection(1); setSelected(index) }
                         else moveShowcase(delta)
                       }}
-                      className="group absolute left-1/2 top-1/2 h-[82%] w-[min(53vw,240px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden border-[3px] border-[#F2CB84]/80 bg-[#092b43] shadow-[0_25px_55px_rgba(0,0,0,.48)] focus-visible:outline-4 focus-visible:outline-[#F2CB84] sm:w-[min(37vw,300px)] lg:w-[330px]"
+                      className="group absolute left-1/2 top-1/2 h-[76%] w-[min(46vw,205px)] overflow-hidden border-[3px] border-[#F2CB84]/80 bg-[#092b43] shadow-[0_25px_55px_rgba(0,0,0,.48)] focus-visible:outline-4 focus-visible:outline-[#F2CB84] sm:w-[min(34vw,280px)] lg:w-[320px]"
                       style={{
                         transform: `translate(-50%, -50%) rotateY(${index * 40}deg) translateZ(var(--photo-radius))`,
+                        transformOrigin: 'center center',
                         backfaceVisibility: 'hidden',
                         WebkitBackfaceVisibility: 'hidden',
                         touchAction: 'pan-y',
@@ -199,7 +200,7 @@ export function PhotoGallery() {
             </div>
             <button type="button" onClick={() => { setDirection(1); setSelected(showcaseIndex) }}
               className="relative mx-auto mt-5 flex min-h-11 items-center gap-2 border border-[#F2CB84] px-6 py-3 font-display text-xs uppercase tracking-[.15em] text-[#F2CB84] hover:bg-[#F2CB84] hover:text-[#071B32]">
-              <Expand className="size-4" aria-hidden="true" /> Entrar a la exposición
+              <Expand className="size-4" aria-hidden="true" /> Ver fotografía completa
             </button>
           </div>
         )}
@@ -245,14 +246,14 @@ export function PhotoGallery() {
             role="dialog"
             aria-modal="true"
             aria-label={'Fotografía ampliada: ' + current.title}
-            className="fixed inset-0 z-[70] flex flex-col bg-[#051528]/98 px-4 pb-6 pt-20 backdrop-blur-md sm:px-9"
+            className="fixed inset-0 z-[70] flex flex-col bg-[#051528]/98 px-2 pb-[max(12px,env(safe-area-inset-bottom))] pt-[max(64px,env(safe-area-inset-top))] backdrop-blur-md sm:px-9 sm:pt-20"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
           >
-            <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center gap-4 overflow-hidden">
+            <div className="mx-auto flex w-full max-w-6xl min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-hidden sm:gap-4">
               <div
-                className="relative min-h-0 w-full flex-1 touch-pan-y overflow-hidden border border-[#F1CB84]/45 bg-[#0B2C44]"
+                className="relative min-h-0 w-full flex-1 touch-pan-y overflow-hidden border border-[#F1CB84]/45 bg-[#071c31]"
                 onPointerMove={onMove}
                 onTouchStart={startGesture}
                 onTouchMove={event => updateGesture(event, true)}
@@ -281,7 +282,7 @@ export function PhotoGallery() {
                       <Image src={current.src} alt="" fill sizes="100vw" className="object-cover" />
                     </motion.div>
                     <motion.div
-                      className="absolute inset-[3%]"
+                      className="absolute inset-0 sm:inset-[2%]"
                       animate={reduced ? undefined : { x: -point.x * 9, y: -point.y * 6 }}
                       transition={{ type: 'spring', stiffness: 80, damping: 22 }}
                     >
@@ -292,7 +293,7 @@ export function PhotoGallery() {
                 <div aria-hidden="true" className="pointer-events-none absolute inset-[11px] border border-[#F0CB81]/40" />
                 <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center">
                   <span className="bg-[#071b31]/80 px-3 py-2 text-center font-display text-[.65rem] uppercase tracking-wider text-[#F6ECD3]/85">
-                    Desliza a los lados para cambiar · Arrastra para explorar
+                    Foto completa · Desliza para cambiar
                   </span>
                 </div>
               </div>
@@ -304,7 +305,7 @@ export function PhotoGallery() {
                     onClick={() => { setDirection(index > selected! ? 1 : -1); setSelected(index); setPoint({x:0,y:0}) }}
                     aria-label={'Ver ' + photo.title}
                     aria-pressed={index === selected}
-                    className={'h-1.5 rounded-full transition-all duration-300 ' + (index === selected ? 'w-10 bg-[#F2CB84]' : 'w-4 bg-[#F6ECD3]/35 hover:bg-[#F2CB84]/70')}
+                    className={'h-2.5 min-w-2.5 rounded-full transition-all duration-300 ' + (index === selected ? 'w-10 bg-[#F2CB84]' : 'w-4 bg-[#F6ECD3]/35 hover:bg-[#F2CB84]/70')}
                   />
                 ))}
               </div>
@@ -315,13 +316,13 @@ export function PhotoGallery() {
               <div className="flex items-center justify-center gap-3">
                 <button type="button" onClick={() => navigate(-1)}
                   aria-label="Fotografía anterior"
-                  className="flex size-11 items-center justify-center border border-[#F2CB84]/50 hover:bg-[#F2CB84]/20">
+                  className="flex size-12 items-center justify-center border border-[#F2CB84]/50 hover:bg-[#F2CB84]/20">
                   <ChevronLeft className="size-5" />
                 </button>
                 <span className="font-display text-xs uppercase tracking-[.16em] text-[#F6ECD3]/70">Explorar fotografías</span>
                 <button type="button" onClick={() => navigate(1)}
                   aria-label="Siguiente fotografía"
-                  className="flex size-11 items-center justify-center border border-[#F2CB84]/50 hover:bg-[#F2CB84]/20">
+                  className="flex size-12 items-center justify-center border border-[#F2CB84]/50 hover:bg-[#F2CB84]/20">
                   <ChevronRight className="size-5" />
                 </button>
               </div>
