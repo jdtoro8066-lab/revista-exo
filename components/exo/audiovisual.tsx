@@ -47,6 +47,8 @@ function BabaYagaFollower({ reducedMotion, onSpell, playing }: { reducedMotion: 
   const [casting, setCasting] = useState(false)
   const [defending, setDefending] = useState(false)
   const [attack, setAttack] = useState(0)
+  const [hit, setHit] = useState(false)
+  const [projectile, setProjectile] = useState<{ id: number; startX: number; startY: number; dx: number; dy: number; success: boolean } | null>(null)
   const [ghostCursor, setGhostCursor] = useState({ x: 0, y: 0 })
   const defenseUntil = useRef(0)
   const playingRef = useRef(playing)
@@ -108,8 +110,14 @@ function BabaYagaFollower({ reducedMotion, onSpell, playing }: { reducedMotion: 
       const rect = section.getBoundingClientRect()
       const characterX = rect.left + rect.width / 2 + x.get()
       const characterY = rect.top + rect.height * 0.46 + y.get()
-      if (Math.hypot(event.clientX - characterX, event.clientY - characterY) > 175) return
+      const distance = Math.hypot(event.clientX - characterX, event.clientY - characterY)
+      const success = distance < 195
       event.preventDefault()
+      setProjectile({ id: Date.now(), startX: event.clientX - rect.left, startY: event.clientY - rect.top, dx: characterX - event.clientX, dy: characterY - event.clientY, success })
+      window.setTimeout(() => setProjectile(null), 950)
+      if (!success) return
+      window.setTimeout(() => setHit(true), 450)
+      window.setTimeout(() => setHit(false), 2800)
       setAttack(v => v + 1)
       setDefending(true)
       setCasting(true)
@@ -141,7 +149,9 @@ function BabaYagaFollower({ reducedMotion, onSpell, playing }: { reducedMotion: 
           animate={reducedMotion ? { scaleX: 1 } : { scaleX: facing, rotate: casting ? -9 : [0, 2, -2, 0], y: [0, -12, 0] }}
           transition={{ scaleX: { duration: 0.6 }, rotate: { duration: casting ? 0.4 : 5, repeat: casting ? 0 : Infinity }, y: { duration: 3.8, repeat: Infinity } }}
         >
-          <Image src="/illustrations/babayagaa.png" alt="" fill sizes="(min-width: 1024px) 305px, 245px" className="object-contain drop-shadow-[0_0_25px_rgba(242,190,80,0.75)]" />
+          <Image src="/illustrations/babayagaa.png" alt="" fill sizes="(min-width: 1024px) 305px, 245px"
+            className="object-contain drop-shadow-[0_0_25px_rgba(242,190,80,0.75)]"
+            style={{ filter: hit ? 'hue-rotate(155deg) saturate(2.3) brightness(1.35) drop-shadow(0 0 35px #E64CBB)' : undefined, transition: 'filter 0.45s ease-in-out' }} />
         </motion.div>
         {!reducedMotion && (
           <motion.div className="absolute left-1/2 top-1/3 size-24 -translate-x-1/2 rounded-full border-2 border-[#FBB728] shadow-[0_0_38px_#FBB728]"
@@ -154,6 +164,13 @@ function BabaYagaFollower({ reducedMotion, onSpell, playing }: { reducedMotion: 
             transition={{ duration: casting ? 1.3 : 2.8, repeat: Infinity, delay: index * 0.19 }} />
         ))}
       </motion.div>
+      {projectile && !playing && (
+        <motion.div key={projectile.id} aria-hidden="true" className="pointer-events-none absolute z-[60] size-7 rounded-full border-2 border-[#FBB728] bg-[#E64CBB] shadow-[0_0_18px_8px_#E64CBB88,0_0_38px_#FBB728]"
+          style={{ left: projectile.startX - 14, top: projectile.startY - 14 }}
+          initial={{ x: 0, y: 0, scale: 0.3, opacity: 1 }}
+          animate={{ x: projectile.dx, y: projectile.dy, scale: [0.3, 1.25, 0], opacity: [1, 1, 0] }}
+          transition={{ duration: 0.65, ease: 'easeIn' }} />
+      )}
       {defending && !playing && (
         <motion.div key={attack} aria-hidden="true" className="pointer-events-none absolute z-50"
           style={{ left: ghostCursor.x, top: ghostCursor.y }}
