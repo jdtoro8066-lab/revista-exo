@@ -162,6 +162,7 @@ function createWorld(){
 async function createEngine(){
   if(state.ready)return
   const device=await pc.createGraphicsDevice(canvas,{deviceTypes:[pc.DEVICETYPE_WEBGL2],antialias:true})
+  device.maxPixelRatio=Math.min(window.devicePixelRatio||1,1.75)
   const opts=new pc.AppOptions()
   opts.graphicsDevice=device
   opts.componentSystems=[pc.RenderComponentSystem,pc.CameraComponentSystem,pc.LightComponentSystem]
@@ -169,6 +170,7 @@ async function createEngine(){
   app=new pc.AppBase(canvas)
   app.init(opts)
   app.setCanvasResolution(pc.RESOLUTION_AUTO)
+  app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW)
   app.start()
   app.scene.ambientLight=new pc.Color(.52,.7,.72)
   camera=new pc.Entity('cámara tercera persona')
@@ -259,7 +261,7 @@ async function selectAvatar(id){
   if(state.avatar!==current||state.disposed)return
   avatarRoot.children.slice().forEach(e=>e.destroy())
   if(model){
-    // Each character can be selected once; use cloned render assets for separate scene entities.
+    // Duplicate the loaded character without mutating the GLB source.
     const duplicate=model.clone()
     avatarRoot.addChild(duplicate)
   }else fallbackCharacter(avatarRoot,0,0)
@@ -373,14 +375,14 @@ function update(dt){
   }
 }
 function attachControls(){
-  const mapping={w:'up',arrowup:'up',a:'left',arrowleft:'left',s:'down',arrowdown:'down',d:'right',arrowright:'right',shift:'run',q:'camera-left',e:'camera-right'}
+  const mapping={w:'up',arrowup:'up',a:'left',arrowleft:'left',s:'down',arrowdown:'down',d:'right',arrowright:'right',shift:'run',q:'camera-left',c:'camera-right'}
   window.addEventListener('keydown',event=>{
     if(document.activeElement?.tagName==='INPUT')return
     const key=event.key.toLowerCase()
     if(mapping[key]){event.preventDefault();state.inputs.add(mapping[key])}
     if(event.repeat)return
     if(key===' '){event.preventDefault();spell()}
-    if(key==='f')interact()
+    if(key==='f'||key==='e')interact()
     if(key==='r')reset()
   })
   window.addEventListener('keyup',event=>{if(mapping[event.key.toLowerCase()])state.inputs.delete(mapping[event.key.toLowerCase()])})
@@ -405,6 +407,7 @@ function attachControls(){
   canvas.addEventListener('pointerup',()=>drag=null)
   canvas.addEventListener('pointercancel',()=>drag=null)
   canvas.addEventListener('lostpointercapture',()=>drag=null)
+  canvas.addEventListener('contextmenu',event=>event.preventDefault())
   document.getElementById('talk').onclick=interact
   document.getElementById('spell').onclick=spell
   document.getElementById('restart').onclick=reset
@@ -424,6 +427,7 @@ startButton.onclick=async()=>{
     attachControls()
     state.started=true
     veil.style.display='none'
+    canvas.focus({preventScroll:true})
     updateHud()
     loading.textContent='Cargando el avatar y habitantes originales de EXO…'
     populate().catch(error=>console.warn('Carga parcial de personajes',error))
