@@ -149,6 +149,27 @@ function Egg() {
 
 function UploadedModel({ url }: { url: string }) {
   const { scene } = useGLTF(url)
+  const gl = useThree((state) => state.gl)
+
+  // Preserve the original mesh and face textures. Improve texture sharpness at
+  // oblique viewing angles without destructive geometry/texture compression.
+  useEffect(() => {
+    const maxAnisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy())
+    scene.traverse((object) => {
+      const mesh = object as THREE.Mesh
+      if (!mesh.isMesh || !mesh.material) return
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+      for (const material of materials) {
+        for (const value of Object.values(material)) {
+          if (value instanceof THREE.Texture && value.anisotropy < maxAnisotropy) {
+            value.anisotropy = maxAnisotropy
+            value.needsUpdate = true
+          }
+        }
+      }
+    })
+  }, [scene, gl])
+
   return <primitive object={scene} />
 }
 
@@ -338,7 +359,7 @@ export default function ModelStage({
   const [qualityFactor, setQualityFactor] = useState(0.6)
   const activeEntry = entries.find((entry) => entry.key === activeKey)
   const isHeavyGlb = Boolean(activeEntry?.url || activeEntry?.model?.modelUrl)
-  const dpr = isHeavyGlb ? 0.65 + qualityFactor * 0.6 : 0.85 + qualityFactor * 0.65
+  const dpr = isHeavyGlb ? 0.9 + qualityFactor * 0.55 : 0.85 + qualityFactor * 0.65
   const [introKey] = useState(activeKey)
   const controls = useRef<OrbitControlsImpl | null>(null)
   const measures = useRef<Record<string, Measure>>({})
