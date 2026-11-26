@@ -3,13 +3,13 @@
 import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useInView, useReducedMotion, useScroll, useTransform, type Variants } from 'motion/react'
-import { Maximize2, Minimize2, Minus, Move, Pause, Play, Plus, RotateCcw, Upload } from 'lucide-react'
+import { Gauge, Maximize2, Minimize2, Minus, Move, Pause, Play, Plus, RotateCcw, Upload } from 'lucide-react'
 import type { ModelProject } from '@/lib/content'
 import { toggleFullscreen, useMediaQuery } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
 import { SectionHeading } from './ornaments'
 import { ExoLoader } from './exo-loader'
-import type { MotionLevel, StageEntry, StageHandle } from './model-stage'
+import type { LodQualityMode, MotionLevel, StageEntry, StageHandle } from './model-stage'
 
 const ModelStage = dynamic(() => import('./model-stage'), {
   ssr: false,
@@ -138,6 +138,7 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
   const [activeKey, setActiveKey] = useState(items[0].id)
   const [uploaded, setUploaded] = useState<Uploaded | null>(null)
   const [autoRotate, setAutoRotate] = useState(false)
+  const [qualityMode, setQualityMode] = useState<LodQualityMode>('auto')
   const [interacted, setInteracted] = useState(false)
   const [engaged, setEngaged] = useState(false)
   const [wheelHint, setWheelHint] = useState(false)
@@ -254,6 +255,7 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
                     activeKey={activeKey}
                     autoRotate={autoRotate && !reduced}
                     level={level}
+                    qualityMode={qualityMode}
                     zoomEnabled={zoomEnabled}
                     paused={!stageVisible}
                     handleRef={handleRef}
@@ -319,6 +321,17 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
 
               <div className="absolute inset-x-4 bottom-4 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className={toolButton}
+                    onClick={() => setQualityMode((mode) => mode === 'auto' ? 'fps' : mode === 'fps' ? 'detail' : 'auto')}
+                    title="Cambiar calidad de visualización 3D"
+                    aria-label={qualityMode === 'auto' ? 'Calidad automática según FPS y distancia' : qualityMode === 'fps' ? 'Modo más FPS' : 'Máximo detalle'}
+                  >
+                    <Gauge className="size-4" aria-hidden="true" />
+                    <span className="hidden sm:inline">{qualityMode === 'auto' ? 'LOD auto · FPS' : qualityMode === 'fps' ? 'Más FPS' : 'Rostros HD'}</span>
+                    <span className="sr-only sm:hidden">{qualityMode === 'auto' ? 'LOD automático según FPS' : qualityMode === 'fps' ? 'Más FPS' : 'Rostros HD'}</span>
+                  </button>
                   <button type="button" className={toolButton} onClick={() => handleRef.current?.reset()}>
                     <RotateCcw className="size-4" aria-hidden="true" />
                     <span className="hidden sm:inline">Restablecer</span>
