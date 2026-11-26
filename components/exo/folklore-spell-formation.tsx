@@ -17,54 +17,47 @@ type Pattern = {
   glyphs: { x: number; y: number; rotate?: number }[]
 }
 
-/** A folk-art interpretation, not an assertion that these shapes are historical spells. */
+/** Three luminous variations of the same spell: the EXO name itself. */
+const exoOutlines = [
+  // E: three horizontal bars and a vertical stem.
+  'M370 204 H255 V397 H370 M255 300 H352',
+  // X: crossed diagonal beams.
+  'M435 204 L565 397 M565 204 L435 397',
+  // O: a rounded closed glyph.
+  'M730 300 C730 240 712 204 675 204 C638 204 620 240 620 300 C620 360 638 397 675 397 C712 397 730 360 730 300 Z',
+  // Fine folklore-inspired embroidery radiating from the word.
+  'M214 260 L190 300 L214 340 M786 260 L810 300 L786 340',
+  'M500 176 L523 153 L500 130 L477 153 Z M500 425 L523 448 L500 471 L477 448 Z',
+  'M324 171 L337 155 L350 171 L337 187 Z M650 425 L663 441 L676 425 L663 409 Z',
+]
+const exoGlyphs = [{x:200,y:300},{x:800,y:300},{x:500,y:153},{x:500,y:448}]
 const patterns: Pattern[] = [
   {
-    name: 'Rombo protector',
-    story: 'Seis personajes unen su energía en un rombo inspirado en los bordados geométricos rusos.',
+    name: 'EXO dorado',
+    story: 'Los seis personajes unen sus poderes para escribir EXO con rayos de luz dorada.',
     color: '#F7C55D',
-    positions: [[125,135],[500,80],[875,135],[140,460],[500,525],[860,460]],
-    sources: [[390,205],[500,133],[610,205],[390,390],[500,460],[610,390]],
-    outlines: [
-      'M500 116 L647 300 L500 484 L353 300 Z',
-      'M500 158 L615 300 L500 442 L385 300 Z',
-      'M500 116 V484 M353 300 H647',
-      'M500 199 L563 300 L500 401 L437 300 Z',
-      'M500 240 L540 300 L500 360 L460 300 Z',
-      'M353 300 L318 265 L353 230 L388 265 M647 300 L682 265 L647 230 L612 265',
-    ],
-    glyphs: [{x:500,y:300},{x:500,y:188},{x:500,y:412}],
+    positions: [[115,105],[490,85],[885,105],[115,505],[490,525],[885,505]],
+    sources: [[300,205],[500,205],[675,205],[300,397],[500,397],[675,397]],
+    outlines: exoOutlines,
+    glyphs: exoGlyphs,
   },
   {
-    name: 'Estrella de ocho puntas',
-    story: 'El círculo de energía revela una estrella ornamental de ocho puntas.',
+    name: 'EXO turquesa',
+    story: 'La magia transforma las letras EXO en un símbolo luminoso turquesa.',
     color: '#5FE4DD',
-    positions: [[120,310],[325,70],[675,70],[880,310],[675,520],[325,520]],
-    sources: [[325,300],[405,165],[595,165],[675,300],[595,435],[405,435]],
-    outlines: [
-      'M500 95 L552 221 L675 169 L623 295 L754 347 L623 371 L675 499 L552 445 L500 570 L448 445 L325 499 L377 371 L246 347 L377 295 L325 169 L448 221 Z',
-      'M500 154 L545 257 L648 212 L603 315 L706 360 L603 383 L648 468 L545 424 L500 518 L455 424 L352 468 L397 383 L294 360 L397 315 L352 212 L455 257 Z',
-      'M500 154 V518 M294 360 H706 M352 212 L648 468 M648 212 L352 468',
-      'M500 243 L558 301 L500 359 L442 301 Z',
-    ],
-    glyphs: [{x:500,y:301},{x:500,y:185},{x:500,y:480}],
+    positions: [[125,120],[465,80],[875,120],[125,495],[540,525],[875,495]],
+    sources: [[300,205],[500,205],[675,205],[300,397],[500,397],[675,397]],
+    outlines: exoOutlines,
+    glyphs: exoGlyphs,
   },
   {
-    name: 'Arco de cuento',
-    story: 'La formación dibuja un arco y flores estilizadas, como los marcos ilustrados de los cuentos rusos.',
+    name: 'EXO magenta',
+    story: 'Una última formación tiñe de magenta el nombre EXO, rodeado de motivos eslavos.',
     color: '#EE91D5',
-    positions: [[135,145],[355,95],[645,95],[865,145],[250,500],[750,500]],
-    sources: [[275,272],[400,170],[600,170],[725,272],[400,450],[600,450]],
-    outlines: [
-      'M280 473 V295 Q280 105 500 105 Q720 105 720 295 V473',
-      'M320 450 V300 Q320 145 500 145 Q680 145 680 300 V450',
-      'M360 435 V304 Q360 187 500 187 Q640 187 640 304 V435',
-      'M280 473 L238 473 L238 513 L762 513 L762 473 L720 473',
-      'M500 105 V178 M375 155 L340 113 M625 155 L660 113',
-      'M500 252 C455 211 435 275 500 313 C565 275 545 211 500 252 Z',
-      'M500 313 V400 M500 353 Q435 325 429 375 M500 365 Q565 332 572 389',
-    ],
-    glyphs: [{x:500,y:300},{x:500,y:135},{x:500,y:443}],
+    positions: [[105,115],[515,90],[895,115],[105,515],[515,525],[895,515]],
+    sources: [[300,205],[500,205],[675,205],[300,397],[500,397],[675,397]],
+    outlines: exoOutlines,
+    glyphs: exoGlyphs,
   },
 ]
 
@@ -80,8 +73,8 @@ function MagicStamp({ color }: { color: string }) {
 }
 
 /**
- * Six original EXO illustrations circle an illuminated Russian-folklore
- * ornament. Each character projects a permanent light beam toward its
+ * Six original EXO illustrations form the glowing letters EXO with beams.
+ * The small surrounding motifs echo Russian-folklore ornamentation. Each character projects a permanent light beam toward its
  * formation's anchor point; the motif remains drawn throughout the ritual.
  */
 export function FolkloreSpellFormation({ characters }: { characters: Illustration[] }) {
@@ -120,7 +113,7 @@ export function FolkloreSpellFormation({ characters }: { characters: Illustratio
           <Sparkles aria-hidden="true" className="size-5 text-[#F7C55D]" />
           <div>
             <p className="font-display text-xs font-semibold uppercase tracking-[0.16em] sm:text-sm">El hechizo de los seis</p>
-            <p className="text-[10px] text-[#F6ECD3]/65 sm:text-xs">Un ritual de ornamentos rusos</p>
+            <p className="text-[10px] text-[#F6ECD3]/65 sm:text-xs">Los personajes dibujan EXO con rayos mágicos</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Elegir formación mágica">
@@ -129,7 +122,7 @@ export function FolkloreSpellFormation({ characters }: { characters: Illustratio
               aria-pressed={pattern === index}
               className="min-h-9 border px-2 py-2 font-display text-[10px] uppercase tracking-wider transition-colors sm:px-3"
               style={{ borderColor: pattern === index ? item.color : '#F6ECD34A', backgroundColor: pattern === index ? '#F6ECD31C' : 'transparent', color: pattern === index ? item.color : '#F6ECD3' }}>
-              {index === 0 ? 'Rombo' : index === 1 ? 'Estrella' : 'Arco'}
+              {index === 0 ? 'Dorado' : index === 1 ? 'Turquesa' : 'Magenta'}
             </button>
           ))}
           <button type="button" onClick={() => setPlaying(value => !value)}
@@ -143,7 +136,7 @@ export function FolkloreSpellFormation({ characters }: { characters: Illustratio
       </div>
 
       <div className="relative h-[390px] w-full overflow-hidden sm:h-[510px] lg:h-[570px]"
-        role="img" aria-label="Seis personajes de EXO forman un ritual: sus rayos de luz dibujan un ornamento ruso">
+        role="img" aria-label="Seis personajes forman el nombre EXO con rayos mágicos de colores y ornamentos rusos">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_48%,rgba(29,107,143,0.7),transparent_55%),linear-gradient(180deg,#071e37_0%,#134355_65%,#071e37_100%)]" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-15"
           style={{ backgroundImage: 'url(/textures/exo-folklore.png)', backgroundRepeat: 'repeat', backgroundSize: '165px 185px' }} />
@@ -242,7 +235,7 @@ export function FolkloreSpellFormation({ characters }: { characters: Illustratio
         <MagicStamp color={selection.color} />
         <p aria-live="polite" className="max-w-2xl text-xs leading-relaxed text-[#F6ECD3]/90 sm:text-sm">
           <strong style={{ color: selection.color }}>{selection.name}.</strong> {selection.story}
-          <span className="mt-1 block text-[#F6ECD3]/60">Elige otra formación para transformar el hechizo. Las luces permanecen encendidas durante el ritual.</span>
+          <span className="mt-1 block text-[#F6ECD3]/60">Elige otro color del hechizo. Los rayos permanecen encendidos mientras las letras EXO brillan.</span>
         </p>
       </div>
     </div>
