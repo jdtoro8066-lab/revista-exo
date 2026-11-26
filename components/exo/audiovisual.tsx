@@ -1,19 +1,195 @@
 'use client'
 
 import Image from 'next/image'
-import { useRef, useState } from 'react'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react'
 import { ChevronLeft, ChevronRight, Maximize2, Play } from 'lucide-react'
 import type { VideoProject } from '@/lib/content'
 import { toggleFullscreen } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
 import { SectionHeading } from './ornaments'
 
+function VideoCover({ video, sizes, className }: { video: VideoProject; sizes: string; className?: string }) {
+  return <Image src={video.thumbnail} alt="" fill sizes={sizes} className={className} />
+}
+
+function MagicReveal({ id }: { id: string }) {
+  return (
+    <motion.div
+      key={'magic-' + id}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center overflow-hidden"
+      initial={{ opacity: 1 }}
+      animate={{ opacity: [1, 1, 0] }}
+      transition={{ duration: 1.45, times: [0, 0.56, 1] }}
+    >
+      <motion.div className="absolute inset-0 bg-[#092D49]" initial={{ opacity: 0.9 }} animate={{ opacity: 0 }} transition={{ duration: 1.35 }} />
+      <motion.div className="absolute size-[min(55vw,260px)] border-2 border-[#FBB728] shadow-[0_0_65px_#FBB72855,inset_0_0_60px_#03738C55]" initial={{ rotate: 0, scale: 0.15, opacity: 0 }} animate={{ rotate: 135, scale: [0.15, 1, 1.8], opacity: [0, 1, 0] }} transition={{ duration: 1.35, ease: 'easeOut' }} />
+      <motion.div className="absolute size-[min(38vw,175px)] border border-[#F6ECD3]" initial={{ rotate: 45, scale: 0.3 }} animate={{ rotate: -90, scale: 1.8, opacity: 0 }} transition={{ duration: 1.35 }} />
+      <motion.div className="absolute size-24 rotate-45 border-4 border-[#03738C] bg-[#FBB728]/25" initial={{ scale: 0, opacity: 0 }} animate={{ scale: [0, 1.3, 2], opacity: [0, 1, 0] }} transition={{ duration: 1.25 }} />
+      <motion.div className="absolute size-[min(70vw,310px)] rounded-full border border-dashed border-[#FBB728]/80" initial={{ scale: 0.1, rotate: 0, opacity: 0 }} animate={{ scale: [0.1, 0.85, 1.8], rotate: 180, opacity: [0, 1, 0] }} transition={{ duration: 1.35 }} />
+      {Array.from({ length: 12 }, (_, i) => {
+        const angle = (i * Math.PI * 2) / 12
+        return (
+          <motion.span key={i} className="absolute size-2 rotate-45 bg-[#FBB728] shadow-[0_0_12px_#FBB728]" initial={{ x: 0, y: 0, opacity: 0, scale: 0 }} animate={{ x: Math.cos(angle) * 190, y: Math.sin(angle) * 150, opacity: [0, 1, 0], scale: [0, 1.5, 0] }} transition={{ duration: 1.3, delay: i * 0.025 }} />
+        )
+      })}
+    </motion.div>
+  )
+}
+
+function BabaYagaFollower({ reducedMotion, onSpell, playing }: { reducedMotion: boolean; onSpell: () => void; playing: boolean }) {
+  const xTarget = useMotionValue(-180)
+  const yTarget = useMotionValue(20)
+  const x = useSpring(xTarget, { stiffness: 23, damping: 19, mass: 1.6 })
+  const y = useSpring(yTarget, { stiffness: 23, damping: 19, mass: 1.6 })
+  const [facing, setFacing] = useState(1)
+  const [casting, setCasting] = useState(false)
+  const [defending, setDefending] = useState(false)
+  const [attack, setAttack] = useState(0)
+  const [hit, setHit] = useState(false)
+  const [projectile, setProjectile] = useState<{ id: number; startX: number; startY: number; dx: number; dy: number; success: boolean } | null>(null)
+  const [ghostCursor, setGhostCursor] = useState({ x: 0, y: 0 })
+  const defenseUntil = useRef(0)
+  const playingRef = useRef(playing)
+  playingRef.current = playing
+  const areaRef = useRef<HTMLDivElement>(null)
+  const cursorRef = useRef<{ x: number; y: number; time: number } | null>(null)
+  const lastX = useRef(-180)
+  const onSpellRef = useRef(onSpell)
+  onSpellRef.current = onSpell
+
+  useEffect(() => {
+    if (reducedMotion) return
+    let tick = 0
+    const moveTo = (nextX: number, nextY: number) => {
+      const section = areaRef.current?.closest('section')
+      const width = section?.clientWidth ?? 800
+      const limit = Math.max(65, width / 2 - (width < 640 ? 125 : 195))
+      const nx = Math.max(-limit, Math.min(limit, nextX))
+      if (Math.abs(nx - lastX.current) > 18) setFacing(nx > lastX.current ? 1 : -1)
+      lastX.current = nx
+      xTarget.set(nx)
+      yTarget.set(Math.max(-95, Math.min(125, nextY)))
+    }
+    const roam = () => {
+      tick += 1
+      const section = areaRef.current?.closest('section')
+      if (!section) return
+      const width = section.clientWidth
+      if (Date.now() < defenseUntil.current) return
+      if (playingRef.current) { moveTo(width < 640 ? -width * 0.3 : -width * 0.4, -75); return }
+      const follow = cursorRef.current && Date.now() - cursorRef.current.time < 5000 && tick % 4 === 1
+      if (follow && cursorRef.current) {
+        // Keep a generous distance from the pointer instead of covering it.
+        const offset = cursorRef.current.x > 0 ? -190 : 190
+        moveTo(cursorRef.current.x + offset, cursorRef.current.y + 65)
+      } else {
+        const radius = Math.min(width * 0.25, 240)
+        moveTo(Math.sin(tick * 1.12) * radius, Math.cos(tick * 0.83) * 70)
+      }
+      if (tick % 3 === 0) {
+        setCasting(true)
+        onSpellRef.current()
+        window.setTimeout(() => setCasting(false), 1700)
+      }
+    }
+    const onMove = (event: PointerEvent) => {
+      if (Date.now() < defenseUntil.current) return
+      if (event.pointerType === 'touch') return
+      const rect = areaRef.current?.closest('section')?.getBoundingClientRect()
+      if (!rect || event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) return
+      cursorRef.current = { x: event.clientX - rect.left - rect.width / 2, y: event.clientY - rect.top - rect.height * 0.46, time: Date.now() }
+    }
+    const onAttack = (event: PointerEvent) => {
+      if (reducedMotion || playingRef.current || event.pointerType === 'touch' || Date.now() < defenseUntil.current) return
+      const section = areaRef.current?.closest('section')
+      if (!section || !section.contains(event.target as Node)) return
+      const target = event.target as HTMLElement
+      if (target.closest('button, a, video, iframe, input, select, textarea, [role="button"]')) return
+      const rect = section.getBoundingClientRect()
+      const characterX = rect.left + rect.width / 2 + x.get()
+      const characterY = rect.top + rect.height * 0.46 + y.get()
+      const distance = Math.hypot(event.clientX - characterX, event.clientY - characterY)
+      const success = distance < 195
+      event.preventDefault()
+      setProjectile({ id: Date.now(), startX: event.clientX - rect.left, startY: event.clientY - rect.top, dx: characterX - event.clientX, dy: characterY - event.clientY, success })
+      window.setTimeout(() => setProjectile(null), 950)
+      if (!success) return
+      window.setTimeout(() => setHit(true), 450)
+      window.setTimeout(() => setHit(false), 2800)
+      setAttack(v => v + 1)
+      setDefending(true)
+      setCasting(true)
+      setGhostCursor({ x: event.clientX - rect.left, y: event.clientY - rect.top })
+      defenseUntil.current = Date.now() + 3000
+      moveTo((event.clientX - rect.left - rect.width / 2) * -0.55, -60)
+      onSpellRef.current()
+      window.setTimeout(() => { setDefending(false); setCasting(false) }, 3000)
+    }
+    window.addEventListener('pointermove', onMove, { passive: true })
+    const sectionForAttack = areaRef.current?.closest('section')
+    sectionForAttack?.addEventListener('pointerdown', onAttack)
+    const interval = window.setInterval(roam, 2700)
+    roam()
+    return () => { window.removeEventListener('pointermove', onMove); sectionForAttack?.removeEventListener('pointerdown', onAttack); window.clearInterval(interval) }
+  }, [reducedMotion, xTarget, yTarget])
+
+  return (
+    <div ref={areaRef} className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
+      <motion.div
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 top-[46%] h-[260px] w-[180px] sm:h-[350px] sm:w-[245px] lg:h-[440px] lg:w-[305px]"
+        style={{ x, y, translateX: '-50%', translateY: '-50%' }}
+        animate={{ scale: playing ? 0.6 : 1, opacity: playing ? 0.55 : 1 }}
+        transition={{ duration: 1.1 }}
+      >
+        <motion.div
+          className="relative size-full"
+          animate={reducedMotion ? { scaleX: 1 } : { scaleX: facing, rotate: casting ? -9 : [0, 2, -2, 0], y: [0, -12, 0] }}
+          transition={{ scaleX: { duration: 0.6 }, rotate: { duration: casting ? 0.4 : 5, repeat: casting ? 0 : Infinity }, y: { duration: 3.8, repeat: Infinity } }}
+        >
+          <Image src="/illustrations/babayagaa.png" alt="" fill sizes="(min-width: 1024px) 305px, 245px"
+            className="object-contain drop-shadow-[0_0_25px_rgba(242,190,80,0.75)]"
+            style={{ filter: hit ? 'hue-rotate(155deg) saturate(2.3) brightness(1.35) drop-shadow(0 0 35px #E64CBB)' : undefined, transition: 'filter 0.45s ease-in-out' }} />
+        </motion.div>
+        {!reducedMotion && (
+          <motion.div className="absolute left-1/2 top-1/3 size-24 -translate-x-1/2 rounded-full border-2 border-[#FBB728] shadow-[0_0_38px_#FBB728]"
+            animate={casting ? { opacity: [0, 1, 0], scale: [0.1, 2.6, 4], rotate: 180 } : { opacity: 0, scale: 0 }}
+            transition={{ duration: 1.7 }} />
+        )}
+        {!reducedMotion && Array.from({ length: 9 }, (_, index) => (
+          <motion.span key={index} className="absolute left-1/2 top-1/3 size-1.5 rotate-45 bg-[#FBB728] shadow-[0_0_14px_#FBB728]"
+            animate={{ x: [0, (index - 4) * (casting ? 37 : 13)], y: [0, -65 - index * 9], opacity: [0, 1, 0], scale: [0.2, casting ? 2 : 1, 0] }}
+            transition={{ duration: casting ? 1.3 : 2.8, repeat: Infinity, delay: index * 0.19 }} />
+        ))}
+      </motion.div>
+      {projectile && !playing && (
+        <motion.div key={projectile.id} aria-hidden="true" className="pointer-events-none absolute z-[60] size-7 rounded-full border-2 border-[#FBB728] bg-[#E64CBB] shadow-[0_0_18px_8px_#E64CBB88,0_0_38px_#FBB728]"
+          style={{ left: projectile.startX - 14, top: projectile.startY - 14 }}
+          initial={{ x: 0, y: 0, scale: 0.3, opacity: 1 }}
+          animate={{ x: projectile.dx, y: projectile.dy, scale: [0.3, 1.25, 0], opacity: [1, 1, 0] }}
+          transition={{ duration: 0.65, ease: 'easeIn' }} />
+      )}
+      {defending && !playing && (
+        <motion.div key={attack} aria-hidden="true" className="pointer-events-none absolute z-50"
+          style={{ left: ghostCursor.x, top: ghostCursor.y }}
+          initial={{ opacity: 1, scale: 1 }}
+          animate={{ x: [0, -65, 55, -40, 0], y: [0, -95, -125, -65, 0], rotate: [0, -35, 40, -20, 0], opacity: [1, 1, 1, 1, 0] }}
+          transition={{ duration: 3, ease: 'easeInOut' }}>
+          <span className="block text-3xl drop-shadow-[0_0_16px_#FBB728]">✦</span>
+          <span className="absolute left-6 top-0 whitespace-nowrap text-xs font-bold text-[#FBB728]">¡Baba Yagá se defiende!</span>
+        </motion.div>
+      )}
+    </div>
+  )
+}
+
 function Player({ video, playing, onPlay }: { video: VideoProject; playing: boolean; onPlay: () => void }) {
   if (!playing) {
     return (
       <button type="button" onClick={onPlay} className="group absolute inset-0 block focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-exo-red">
-        <Image src={video.thumbnail} alt="" fill sizes="(min-width: 1024px) 66vw, 100vw" className="object-cover transition-transform duration-1000 group-hover:scale-[1.03]" />
+        <VideoCover video={video} sizes="(min-width: 1024px) 66vw, 100vw" className="absolute inset-0 size-full object-cover transition-transform duration-1000 group-hover:scale-[1.03]" />
         <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-exo-deep via-exo-deep/30 to-transparent" />
         <span className="absolute left-1/2 top-1/2 flex size-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center bg-exo-red text-exo-cream transition-transform duration-500 group-hover:scale-110 md:size-24">
           <span aria-hidden="true" className="absolute inset-0 rotate-45 border border-exo-cream/40 transition-transform duration-700 group-hover:rotate-[135deg]" />
@@ -56,6 +232,8 @@ function Player({ video, playing, onPlay }: { video: VideoProject; playing: bool
 export function Audiovisual({ items }: { items: VideoProject[] }) {
   const [activeId, setActiveId] = useState(items[0]?.id)
   const [playing, setPlaying] = useState(false)
+  const [magicSelection, setMagicSelection] = useState(0)
+  const [spellCount, setSpellCount] = useState(0)
   const reducedMotion = useReducedMotion() ?? false
   const frameRef = useRef<HTMLDivElement>(null)
   const swipeStart = useRef<number | null>(null)
@@ -65,22 +243,43 @@ export function Audiovisual({ items }: { items: VideoProject[] }) {
     if (activeId === id) return
     setActiveId(id)
     setPlaying(false)
+    setMagicSelection((value) => value + 1)
   }
   const stepVideo = (direction: number) => {
     if (!items.length) return
     selectVideo(items[(activeIndex + direction + items.length) % items.length].id)
   }
   const orbitPositions = [
-    { x: 0, y: -105, rotate: -4, scale: 1.09, opacity: 1, zIndex: 4 },
-    { x: 112, y: 1, rotate: 9, scale: 0.87, opacity: 0.78, zIndex: 3 },
-    { x: 0, y: 106, rotate: 4, scale: 0.82, opacity: 0.56, zIndex: 1 },
-    { x: -112, y: 1, rotate: -9, scale: 0.87, opacity: 0.78, zIndex: 2 },
+    { x: 0, y: -124, rotate: -4, scale: 1.04, opacity: 1, zIndex: 5 },
+    { x: 125, y: -39, rotate: 9, scale: 0.82, opacity: 0.82, zIndex: 4 },
+    { x: 79, y: 101, rotate: 4, scale: 0.82, opacity: 0.7, zIndex: 3 },
+    { x: -79, y: 101, rotate: -4, scale: 0.82, opacity: 0.7, zIndex: 2 },
+    { x: -125, y: -39, rotate: -9, scale: 0.82, opacity: 0.82, zIndex: 1 },
   ]
 
   return (
     <section id="audiovisual" aria-labelledby="audiovisual-title" className="relative overflow-hidden bg-exo-deep pb-24 pt-10 md:pb-36">
+      <style>{`
+        @keyframes exo-orbit-spin { from { transform: rotate(0deg) } to { transform: rotate(360deg) } }
+        @keyframes exo-orbit-counter { from { transform: rotate(0deg) } to { transform: rotate(-360deg) } }
+        .exo-orbit-ring { animation: exo-orbit-spin 42s linear infinite; }
+        .exo-orbit-upright { animation: exo-orbit-counter 42s linear infinite; }
+        @media (prefers-reduced-motion: reduce) {
+          .exo-orbit-ring, .exo-orbit-upright { animation: none; }
+        }
+      `}</style>
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-exo-deep to-transparent" />
-      <div className="relative mx-auto max-w-7xl px-5 md:px-8">
+      <motion.div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1]"
+        animate={{ backgroundColor: spellCount % 2 ? 'rgba(104,25,62,0.48)' : 'rgba(6,86,96,0.35)' }}
+        transition={{ duration: reducedMotion ? 0 : 2.4 }} />
+      <AnimatePresence>
+        {spellCount > 0 && !reducedMotion && (
+          <motion.div key={spellCount} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[3] bg-[radial-gradient(circle_at_50%_48%,rgba(251,183,40,0.3),transparent_62%)]"
+            initial={{ opacity: 0 }} animate={{ opacity: [0, 0.9, 0] }} exit={{ opacity: 0 }} transition={{ duration: 2.3 }} />
+        )}
+      </AnimatePresence>
+      <BabaYagaFollower reducedMotion={reducedMotion} playing={playing} onSpell={() => setSpellCount(value => value + 1)} />
+      <div className="relative z-[2] mx-auto max-w-7xl px-5 md:px-8">
         <div id="audiovisual-title">
           <SectionHeading
             eyebrow="Movimiento"
@@ -112,6 +311,7 @@ export function Audiovisual({ items }: { items: VideoProject[] }) {
                   <Player video={active} playing={playing} onPlay={() => setPlaying(true)} />
                 </motion.div>
               </AnimatePresence>
+              {!reducedMotion && <MagicReveal id={active.id + '-' + magicSelection} />}
             </div>
             <div className="mt-6 flex items-start justify-between gap-6">
               <AnimatePresence mode="wait">
@@ -164,44 +364,39 @@ export function Audiovisual({ items }: { items: VideoProject[] }) {
               >
                 <span className="-rotate-45 font-display text-[0.63rem] font-semibold uppercase tracking-[0.27em] text-exo-cream">EXO</span>
               </motion.div>
-              <ol className="absolute inset-0" aria-label="Seleccionar video de la órbita">
+              <ol className="exo-orbit-ring absolute inset-0" aria-label="Seleccionar video de la órbita">
                 {items.map((video, i) => {
                   const position = orbitPositions[(i - activeIndex + items.length) % items.length] ?? orbitPositions[2]
                   const isActive = video.id === active.id
                   return (
-                    <li key={video.id} className="absolute left-1/2 top-1/2">
+                    <motion.li
+                      key={video.id}
+                      className="absolute left-1/2 top-1/2"
+                      initial={false}
+                      animate={{ x: position.x, y: position.y, scale: position.scale, opacity: position.opacity }}
+                      transition={{ duration: reducedMotion ? 0 : 0.85, ease: [0.22, 1, 0.36, 1] }}
+                      style={{ zIndex: position.zIndex, marginLeft: -79, marginTop: -52 }}
+                    >
+                      <div className="exo-orbit-upright">
                       <motion.button
                         type="button"
                         aria-label={`Seleccionar ${video.title}`}
                         aria-current={isActive ? 'true' : undefined}
                         onClick={() => selectVideo(video.id)}
                         initial={false}
-                        animate={{
-                          x: position.x,
-                          y: position.y,
-                          rotate: reducedMotion ? 0 : position.rotate,
-                          scale: position.scale,
-                          opacity: position.opacity,
-                        }}
-                        transition={{ duration: reducedMotion ? 0 : 0.85, ease: [0.22, 1, 0.36, 1] }}
-                        style={{ zIndex: position.zIndex, marginLeft: -79, marginTop: -52 }}
+                        whileHover={reducedMotion ? undefined : { scale: 1.07 }}
                         className={cn(
                           'group relative block h-[104px] w-[158px] overflow-hidden border bg-exo-deep shadow-[0_15px_30px_rgba(0,0,0,0.45)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-exo-cream',
                           isActive ? 'border-exo-red' : 'border-exo-cream/30 hover:border-exo-cream',
                         )}
                       >
-                        <Image
-                          src={video.thumbnail}
-                          alt=""
-                          fill
-                          sizes="158px"
-                          className="object-cover transition-transform duration-700 group-hover:scale-110"
-                        />
+                        <VideoCover video={video} sizes="158px" className="absolute inset-0 size-full object-cover transition-transform duration-700 group-hover:scale-110" />
                         <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-exo-deep via-exo-deep/20 to-transparent" />
                         <span className="absolute inset-x-2 bottom-2 line-clamp-2 font-display text-[0.65rem] font-semibold uppercase leading-tight tracking-[0.08em] text-exo-cream">{video.title}</span>
                         {isActive ? <span aria-hidden="true" className="absolute right-2 top-2 size-2 rotate-45 bg-exo-red" /> : null}
                       </motion.button>
-                    </li>
+                      </div>
+                    </motion.li>
                   )
                 })}
               </ol>
