@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Float, Sky, Sparkles, Text } from '@react-three/drei'
 import * as THREE from 'three'
+import { ExoWorldModel } from './exo-world-model'
 import { ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Compass, Flame, Footprints, Heart, Map, RotateCcw, Sparkles as SparklesIcon, Swords, Zap } from 'lucide-react'
 
 type Vec = { x: number; z: number }
@@ -17,6 +18,11 @@ const hut: Vec = {x:-15,z:-11}
 const crystalLocations: Vec[] = [{x:20,z:-18},{x:-26,z:21},{x:27,z:24}]
 const enemyStart: Vec = {x:17,z:12}
 const horseStart: Vec = {x:-6,z:6}
+const characterSpots = {
+  babaYaga: {x:-30,z:-20},
+  wolf: {x:-7,z:-24},
+  bird: {x:11,z:31},
+} satisfies Record<string, Vec>
 const obstacles = [
   {x:-21,z:-8,r:3.8},{x:-19,z:-12,r:3.8},{x:-24,z:-10,r:3.8},
   {x:10,z:-31,r:4},{x:31,z:-25,r:4},{x:-30,z:4,r:3},
@@ -53,8 +59,9 @@ function Cabin(){
     <mesh position={[-1.55,2.15,2.18]}><boxGeometry args={[.8,.7,.12]}/><meshStandardMaterial emissive="#f7ca69" emissiveIntensity={1.2} color="#efbb64"/></mesh>
     <pointLight position={[-1.5,2.3,2.8]} color="#f7cb76" intensity={9} distance={9}/>
     <Text position={[0,5.2,0]} fontSize={.85} color="#f6db9e" anchorX="center" outlineColor="#102b40" outlineWidth={.025}>VASILISA</Text>
-    <mesh position={[4,1.05,1.6]}><sphereGeometry args={[.63,10,8]}/><meshStandardMaterial color="#f3b4a1"/></mesh>
-    <mesh position={[4,1.85,1.6]}><coneGeometry args={[1.05,2.2,8]}/><meshStandardMaterial color="#ebaccc"/></mesh>
+    <group position={[4.6,0,1.6]}>
+      <ExoWorldModel model="vasilisa" height={3.65} rotation={Math.PI/2} />
+    </group>
   </group>
 }
 function Horse({pos,hidden}:{pos:Vec;hidden:boolean}){
@@ -76,9 +83,8 @@ function Shadow({refPos,alive}:{refPos:React.MutableRefObject<Vec>;alive:boolean
   })
   if(!alive)return null
   return <group ref={obj}>
-    <mesh castShadow><icosahedronGeometry args={[1.05,1]}/><meshStandardMaterial color="#752c6b" emissive="#5b164a" emissiveIntensity={.6} roughness={.5}/></mesh>
-    <mesh position={[0,.1,.91]}><sphereGeometry args={[.48,12,8]}/><meshBasicMaterial color="#f4b0dc"/></mesh>
-    <pointLight intensity={7} color="#ef6eac" distance={6}/>
+    <ExoWorldModel model="koschei" height={3.8} rotation={Math.PI} />
+    <pointLight position={[0,1.8,0]} intensity={6} color="#ef6eac" distance={6}/>
   </group>
 }
 function Avatar({refPos,heading,riding}:{refPos:React.MutableRefObject<Vec>;heading:React.MutableRefObject<number>;riding:React.MutableRefObject<boolean>}){
@@ -90,13 +96,9 @@ function Avatar({refPos,heading,riding}:{refPos:React.MutableRefObject<Vec>;head
     g.rotation.y=heading.current
   })
   return <group ref={group}>
-    <mesh position={[0,.94,0]} castShadow><coneGeometry args={[.73,1.35,8]}/><meshStandardMaterial color="#c94a49"/></mesh>
-    <mesh position={[0,1.72,0]} castShadow><sphereGeometry args={[.33,12,10]}/><meshStandardMaterial color="#f3c18d"/></mesh>
-    <mesh position={[0,1.94,-.1]}><sphereGeometry args={[.35,12,8]}/><meshStandardMaterial color="#2c2c4b"/></mesh>
-    <mesh position={[.48,1.33,0]} rotation={[0,0,-.5]}><boxGeometry args={[.14,.9,.15]}/><meshStandardMaterial metalness={.65} roughness={.25} color="#ffe1ab"/></mesh>
-    {[[-.27,.27,0],[.27,.27,0]].map(([x,y,z],i)=><mesh key={i} position={[x,y,z]}><boxGeometry args={[.25,.55,.31]}/><meshStandardMaterial color="#2f3a54"/></mesh>)}
-    <group visible={riding.current} position={[0,-.8,0]}>
-      <mesh position={[0,.7,0]}><boxGeometry args={[1.7,.85,.8]}/><meshStandardMaterial color="#77c2cf"/></mesh>
+    <ExoWorldModel model="ivan" height={riding.current ? 3.25 : 3.5} rotation={Math.PI} />
+    <group visible={riding.current} position={[0,-.95,0]}>
+      <mesh position={[0,.7,0]} castShadow><boxGeometry args={[1.7,.85,.8]}/><meshStandardMaterial color="#77c2cf"/></mesh>
       {[[-.55,.15,-.3],[-.55,.15,.3],[.55,.15,-.3],[.55,.15,.3]].map(([x,y,z],i)=><mesh key={i} position={[x,y,z]}><cylinderGeometry args={[.12,.17,.7,5]}/><meshStandardMaterial color="#548a9e"/></mesh>)}
       <mesh position={[0,1.1,.59]}><boxGeometry args={[.6,.9,.7]}/><meshStandardMaterial color="#8bd4d8"/></mesh>
     </group>
@@ -174,7 +176,13 @@ function World({
     }
     if(c.interact!==lastInteraction.current){
       lastInteraction.current=c.interact
-      if(distance(player.current,hut)<6&&!guide.current){
+      if(distance(player.current,characterSpots.babaYaga)<5){
+        message.current='Baba Yagá: los secretos del bosque se esconden entre los árboles.'
+      } else if(distance(player.current,characterSpots.wolf)<5){
+        message.current='Lobo Gris: sigue la ruta luminosa y protege las tres runas.'
+      } else if(distance(player.current,characterSpots.bird)<6){
+        message.current='Ave fantástica: el fuego de los cuentos nunca se apaga.'
+      } else if(distance(player.current,hut)<6&&!guide.current){
         guide.current=true
         message.current='Vasilisa: reúne tres runas, derrota a la sombra y vuelve al altar.'
       } else if(distance(player.current,{x:0,z:0})<5 && guide.current && collected.current.every(Boolean) && defeated.current){
@@ -278,6 +286,19 @@ function World({
       <dodecahedronGeometry args={[p.s,0]}/><meshStandardMaterial color={i%3?'#66736a':'#7c8580'} roughness={1}/>
     </mesh>)}
     <Cabin/>
+    <group position={[characterSpots.babaYaga.x,0,characterSpots.babaYaga.z]}>
+      <ExoWorldModel model="babaYaga" height={3.8} rotation={.5}/>
+      <Text position={[0,4.45,0]} fontSize={.7} color="#f5bcde" outlineColor="#0b2740" outlineWidth={.025}>BABA YAGÁ</Text>
+    </group>
+    <group position={[characterSpots.wolf.x,0,characterSpots.wolf.z]}>
+      <ExoWorldModel model="wolf" height={2.8} rotation={-1.1}/>
+      <Text position={[0,3.5,0]} fontSize={.68} color="#9edce4" outlineColor="#0b2740" outlineWidth={.025}>LOBO GRIS</Text>
+    </group>
+    <group position={[characterSpots.bird.x,1.4,characterSpots.bird.z]}>
+      <ExoWorldModel model="bird" height={3.1} rotation={.4}/>
+      <Text position={[0,4.1,0]} fontSize={.68} color="#f6d48a" outlineColor="#0b2740" outlineWidth={.025}>AVE FANTÁSTICA</Text>
+      <pointLight position={[0,1.5,0]} intensity={8} distance={7} color="#f7b76a"/>
+    </group>
     <Horse pos={horse.current} hidden={riding.current}/>
     <Shadow refPos={shadow} alive={!defeated.current}/>
     <Avatar refPos={player} heading={heading} riding={riding}/>
@@ -364,7 +385,7 @@ export default function OpenWorld3D() {
           <Map className="size-12 text-[#f7cd81]"/>
           <h3 className="mt-4 font-display text-2xl font-semibold uppercase sm:text-4xl">Una tierra por explorar</h3>
           <p className="mt-4 max-w-md text-sm leading-7 text-[#f7eed9]/80">
-            Camina por el bosque, encuentra a Vasilisa, reúne tres runas, monta el caballo azul, vence a una sombra y regresa al altar para liberar el corazón del bosque.
+            Recorre el bosque con los modelos 3D originales de EXO: Iván, Vasilisa, Baba Yagá, Koschéi, Lobo Gris y el ave fantástica. Reúne tres runas, descubre personajes y libera el corazón del bosque.
           </p>
           <button type="button" onClick={()=>{setStarted(true);setEnabled(true)}}
             className="mt-6 min-h-12 bg-[#f7cd81] px-6 font-display text-xs font-bold uppercase tracking-wider text-[#081e37] hover:bg-[#fff1c2]">
@@ -394,7 +415,7 @@ export default function OpenWorld3D() {
           <div className="max-w-md text-xs leading-6 text-[#f7eed9]/75">
             <p><Footprints className="mr-1 inline size-4 text-[#f7cd81]"/> <strong>WASD/flechas</strong>: caminar · <strong>Shift</strong>: correr · <strong>Q/R</strong> o arrastrar: girar cámara</p>
             <p><strong>E</strong>: hablar/recoger misión · <strong>F</strong>: montar/desmontar · <strong>Espacio</strong>: magia</p>
-            <p>En celular utiliza los controles táctiles. Arrastra el paisaje para girar la cámara.</p>
+            <p>En celular utiliza los controles táctiles. Arrastra el paisaje para girar la cámara. Habla con Baba Yagá, el Lobo Gris y el ave acercándote y pulsando Hablar.</p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3">
             <div className="grid grid-cols-3 gap-1" style={{touchAction:'none'}}>
