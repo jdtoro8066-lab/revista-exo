@@ -44,8 +44,9 @@ function updateHud(){
 }
 const mat=(color,emission=0)=>{
   const m=new pc.StandardMaterial()
-  m.diffuse=color instanceof pc.Color ? color : pc.Color.fromString(color)
-  m.emissive=color instanceof pc.Color ? color : pc.Color.fromString(color)
+  const tint=color instanceof pc.Color ? color : new pc.Color().fromString(color)
+  m.diffuse=tint
+  m.emissive=tint
   m.emissiveIntensity=emission
   m.metalness=.03
   m.roughness=.86
@@ -293,7 +294,7 @@ function update(dt){
   avatarRoot.setPosition(state.x,0,state.z)
   avatarRoot.setEulerAngles(0,state.heading,0)
   const target=new pc.Vec3(state.x+Math.sin(state.yaw)*10,7,state.z+Math.cos(state.yaw)*10)
-  camera.setPosition(pc.Vec3.lerp(new pc.Vec3(),camera.getPosition(),target,Math.min(1,dt*4.5)))
+  camera.setPosition(new pc.Vec3().lerp(camera.getPosition(),target,Math.min(1,dt*4.5)))
   camera.lookAt(state.x,1.6,state.z)
   if(portalOrb){
     portalOrb.rotate(0,dt*45,dt*11)
