@@ -185,6 +185,164 @@ function BabaYagaFollower({ reducedMotion, onSpell, playing }: { reducedMotion: 
   )
 }
 
+
+/**
+ * Storybook chase in the margins of the audiovisual gallery:
+ * Iván flees the cursor, Koschéi follows with inertia, and their proximity
+ * creates a short magical burst. All animation is DOM-transform based; it
+ * never loads the heavyweight 3D GLBs or interferes with the video player.
+ */
+function KoscheiIvanChase({
+  playing,
+  reducedMotion,
+  onMagic,
+}: {
+  playing: boolean
+  reducedMotion: boolean
+  onMagic: () => void
+}) {
+  const stageRef = useRef<HTMLDivElement>(null)
+  const ivanRef = useRef<HTMLDivElement>(null)
+  const koscheiRef = useRef<HTMLDivElement>(null)
+  const magicRef = useRef<HTMLDivElement>(null)
+  const onMagicRef = useRef(onMagic)
+  onMagicRef.current = onMagic
+
+  useEffect(() => {
+    const section = stageRef.current?.closest('section')
+    if (!section || !ivanRef.current || !koscheiRef.current) return
+    if (reducedMotion) {
+      ivanRef.current.style.transform = 'translate3d(58vw, 0, 0)'
+      koscheiRef.current.style.transform = 'translate3d(15vw, 12px, 0)'
+      return
+    }
+
+    let raf = 0
+    let visible = false
+    let previous = 0
+    let chaseX = 0
+    let chaseY = 0
+    let lastIvanX = 0
+    let lastMagic = 0
+    const cursor = { x: 0, time: -100000 }
+    const observer = new IntersectionObserver((entries) => {
+      visible = entries[0]?.isIntersecting ?? false
+      if (visible && !raf && !document.hidden) raf = requestAnimationFrame(tick)
+    }, { rootMargin: '100px 0px' })
+    observer.observe(section)
+
+    const trackPointer = (event: globalThis.PointerEvent) => {
+      if (event.pointerType === 'touch') return
+      const rect = section.getBoundingClientRect()
+      if (event.clientX >= rect.left && event.clientX <= rect.right &&
+          event.clientY >= rect.top && event.clientY <= rect.bottom) {
+        cursor.x = event.clientX - rect.left
+        cursor.time = performance.now()
+      }
+    }
+
+    function tick(time: number) {
+      raf = 0
+      if (!visible || document.hidden || !stageRef.current ||
+          !ivanRef.current || !koscheiRef.current) return
+      const dt = previous ? Math.min(time - previous, 45) : 16
+      previous = time
+      const width = section.clientWidth
+      const height = section.clientHeight
+      const compact = width < 640
+      const travel = Math.min(width * (compact ? 0.18 : 0.27), compact ? 66 : 270)
+      const t = time / 1000
+      // The characters run in the side margins while a film is playing.
+      const center = playing ? width * (compact ? 0.63 : 0.77) : width * 0.58
+      const steer = time - cursor.time < 1800 && !playing
+        ? (cursor.x < width * 0.5 ? 1 : -1) * Math.min(48, width * 0.10)
+        : 0
+      const ivanX = Math.max(55, Math.min(width - 55,
+        center + Math.sin(t * 0.95) * travel + Math.sin(t * 1.83) * travel * 0.26 + steer))
+      const ivanY = height * (playing ? 0.67 : 0.70) + Math.sin(t * 2.1) * (compact ? 13 : 24)
+      const direction = ivanX >= lastIvanX ? 1 : -1
+      lastIvanX = ivanX
+      const lead = compact ? 78 : 148
+      const targetX = ivanX - direction * lead
+      const targetY = ivanY + (compact ? 15 : 32)
+      if (!chaseX) { chaseX = targetX; chaseY = targetY }
+      const follow = 1 - Math.exp(-dt / 480)
+      chaseX += (targetX - chaseX) * follow
+      chaseY += (targetY - chaseY) * follow
+
+      ivanRef.current.style.transform =
+        'translate3d(' + Math.round(ivanX) + 'px,' + Math.round(ivanY) +
+        'px,0) scaleX(' + (direction > 0 ? 1 : -1) + ')'
+      koscheiRef.current.style.transform =
+        'translate3d(' + Math.round(chaseX) + 'px,' + Math.round(chaseY) +
+        'px,0) scaleX(' + (direction > 0 ? 1 : -1) + ')'
+
+      // A very brief glow suggests a spell when Koschéi nearly catches Iván.
+      const gap = Math.hypot(ivanX - chaseX, ivanY - chaseY)
+      if (!playing && gap < (compact ? 102 : 164) && time - lastMagic > 5800) {
+        lastMagic = time
+        onMagicRef.current()
+        const spark = magicRef.current
+        if (spark) {
+          spark.style.left = Math.round((ivanX + chaseX) / 2) + 'px'
+          spark.style.top = Math.round((ivanY + chaseY) / 2) + 'px'
+          spark.getAnimations().forEach((animation) => animation.cancel())
+          spark.animate(
+            [{ transform: 'translate(-50%,-50%) scale(0.2)', opacity: 0.9 },
+             { transform: 'translate(-50%,-50%) scale(2)', opacity: 0 }],
+            { duration: 850, easing: 'ease-out' },
+          )
+        }
+      }
+      raf = requestAnimationFrame(tick)
+    }
+
+    const onVisibility = () => {
+      previous = 0
+      if (!document.hidden && visible && !raf) raf = requestAnimationFrame(tick)
+      if (document.hidden && raf) { cancelAnimationFrame(raf); raf = 0 }
+    }
+    section.addEventListener('pointermove', trackPointer, { passive: true })
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      observer.disconnect()
+      section.removeEventListener('pointermove', trackPointer)
+      document.removeEventListener('visibilitychange', onVisibility)
+      cancelAnimationFrame(raf)
+    }
+  }, [playing, reducedMotion])
+
+  return (
+    <div ref={stageRef} aria-hidden="true"
+      className="pointer-events-none absolute inset-0 z-[2] overflow-hidden">
+      <div ref={koscheiRef}
+        className="absolute left-0 top-0 will-change-transform"
+        style={{ opacity: playing ? 0.58 : 0.84 }}>
+        <div className="relative h-[125px] w-[98px] -translate-x-1/2 -translate-y-1/2 sm:h-[190px] sm:w-[147px] lg:h-[260px] lg:w-[200px]">
+          <div className="absolute inset-[12%] rounded-full bg-fuchsia-600/25 blur-2xl" />
+          <Image src="/illustrations/goshei el inmortal.png" alt="" fill
+            sizes="(min-width: 1024px) 200px, (min-width: 640px) 147px, 98px"
+            className="object-contain drop-shadow-[0_0_18px_rgba(182,54,198,0.65)]"
+            style={{ maskImage: 'radial-gradient(ellipse 70% 72% at center, black 60%, transparent 100%)' }} />
+        </div>
+      </div>
+      <div ref={ivanRef}
+        className="absolute left-0 top-0 will-change-transform"
+        style={{ opacity: playing ? 0.58 : 0.95 }}>
+        <div className="relative h-[120px] w-[94px] -translate-x-1/2 -translate-y-1/2 sm:h-[185px] sm:w-[143px] lg:h-[250px] lg:w-[193px]">
+          <div className="absolute inset-[12%] rounded-full bg-amber-400/20 blur-2xl" />
+          <Image src="/illustrations/portada exOOo.png" alt="" fill
+            sizes="(min-width: 1024px) 193px, (min-width: 640px) 143px, 94px"
+            className="object-contain drop-shadow-[0_0_18px_rgba(249,185,51,0.5)]"
+            style={{ maskImage: 'radial-gradient(ellipse 70% 72% at center, black 60%, transparent 100%)' }} />
+        </div>
+      </div>
+      <div ref={magicRef}
+        className="absolute left-1/2 top-2/3 size-20 rounded-full border-2 border-amber-300/75 bg-fuchsia-500/20 opacity-0 shadow-[0_0_28px_8px_rgba(244,169,51,0.4)]" />
+    </div>
+  )
+}
+
 function Player({ video, playing, onPlay }: { video: VideoProject; playing: boolean; onPlay: () => void }) {
   if (!playing) {
     return (
@@ -290,6 +448,7 @@ export function Audiovisual({ items }: { items: VideoProject[] }) {
             initial={{ opacity: 0 }} animate={{ opacity: [0, 0.9, 0] }} exit={{ opacity: 0 }} transition={{ duration: 2.3 }} />
         )}
       </AnimatePresence>
+      <KoscheiIvanChase playing={playing} reducedMotion={reducedMotion} onMagic={() => setSpellCount(value => value + 1)} />
       <BabaYagaFollower reducedMotion={reducedMotion} playing={playing} onSpell={() => setSpellCount(value => value + 1)} />
       <div className="relative z-[2] mx-auto max-w-7xl px-5 md:px-8">
         <div id="audiovisual-title">
