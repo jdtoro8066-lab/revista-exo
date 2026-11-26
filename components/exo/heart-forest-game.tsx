@@ -17,7 +17,7 @@ const OpenWorld3D = dynamic(() => import('./open-world-3d'), {
 
 export function HeartForestGame() {
   const reduced=useReducedMotion()??false
-  const [mode,setMode]=useState<'open'|'classic'>('open')
+  const [mode,setMode]=useState<'playcanvas'|'open'|'classic'>('playcanvas')
   const [stage,setStage]=useState<'forest'|'chamber'|'victory'>('forest')
   const [result,setResult]=useState<ForestResult>({relics:0,hearts:4,enemies:0})
   const [run,setRun]=useState(0)
@@ -38,14 +38,19 @@ export function HeartForestGame() {
             El corazón del bosque
           </h2>
           <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-[#f6ecd3]/75 sm:text-lg">
-            Explora libremente una región 3D inspirada en los cuentos rusos: camina, cabalga, conoce a Vasilisa, cumple misiones y combate con magia. También puedes jugar la aventura clásica 2D + 3D.
+            Entra en la Aldea de los Relatos, creada con el motor profesional PlayCanvas y tus modelos GLB originales. También puedes elegir el mundo abierto anterior o la aventura clásica 2D + 3D.
           </p>
         </div>
         <div className="mx-auto mb-5 flex max-w-5xl flex-wrap justify-center gap-2" role="group" aria-label="Elegir modalidad del videojuego">
+          <button type="button" onClick={() => setMode('playcanvas')} aria-pressed={mode==='playcanvas'}
+            className={'min-h-12 border px-5 font-display text-xs font-semibold uppercase tracking-wider transition-colors ' +
+              (mode==='playcanvas' ? 'border-[#f7cd81] bg-[#f7cd81] text-[#071b32]' : 'border-[#f6ecd3]/40 bg-[#102d46] text-[#f6ecd3] hover:bg-[#1b485b]')}>
+            PlayCanvas · Aldea 3D
+          </button>
           <button type="button" onClick={() => setMode('open')} aria-pressed={mode==='open'}
             className={'min-h-12 border px-5 font-display text-xs font-semibold uppercase tracking-wider transition-colors ' +
               (mode==='open' ? 'border-[#f7cd81] bg-[#f7cd81] text-[#071b32]' : 'border-[#f6ecd3]/40 bg-[#102d46] text-[#f6ecd3] hover:bg-[#1b485b]')}>
-            Mundo abierto 3D · Nuevo
+            Mundo abierto anterior
           </button>
           <button type="button" onClick={() => setMode('classic')} aria-pressed={mode==='classic'}
             className={'min-h-12 border px-5 font-display text-xs font-semibold uppercase tracking-wider transition-colors ' +
@@ -53,6 +58,20 @@ export function HeartForestGame() {
             Aventura 2D + 3D
           </button>
         </div>
+        {mode==='playcanvas' && <div className="mx-auto max-w-6xl overflow-hidden border border-[#e9c779]/55 bg-[#081c32] shadow-[0_30px_90px_rgba(0,0,0,.45)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e9c779]/25 bg-[#102b43] px-4 py-3 text-xs text-[#f6ecd3]">
+            <span className="font-display font-semibold uppercase tracking-wider text-[#f7cd81]">EXO · Motor PlayCanvas</span>
+            <span className="text-[#f6ecd3]/70">Tus 6 modelos GLB · Misiones · Controles táctiles</span>
+            <a href="/playcanvas-exo/index.html" target="_blank" rel="noopener noreferrer"
+              className="border border-[#f6ecd3]/40 px-3 py-2 font-display text-[10px] uppercase tracking-wider hover:bg-white/10">Abrir pantalla completa</a>
+          </div>
+          <iframe title="Aldea de los Relatos de EXO · videojuego 3D PlayCanvas"
+            src="/playcanvas-exo/index.html" loading="lazy" allow="fullscreen"
+            className="block h-[520px] w-full border-0 bg-[#06182e] sm:h-[650px] lg:h-[730px]" />
+          <p className="px-4 py-3 text-center text-xs leading-relaxed text-[#f6ecd3]/65">
+            Selecciona tu avatar y entra a la aldea. Explora con WASD o los controles táctiles, habla con Vasilisa y recoge tres runas.
+          </p>
+        </div>}
         {mode==='open' && <div className="mx-auto max-w-6xl overflow-hidden border border-[#e9c779]/55 bg-[#081c32] shadow-[0_30px_90px_rgba(0,0,0,.45)]">
           <OpenWorld3D />
         </div>}
