@@ -1,0 +1,102 @@
+'use client'
+
+import dynamic from 'next/dynamic'
+import { useCallback, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { ArrowLeft, Compass, Crown, Flame, Gamepad2, Sparkles } from 'lucide-react'
+import { Forest2D, type ForestResult } from './heart-forest-2d'
+
+const ForestChamber3D = dynamic(() => import('./heart-forest-3d'), {
+  ssr:false,
+  loading:()=><div className="flex h-[340px] items-center justify-center bg-[#071b36] font-display text-sm uppercase tracking-widest text-[#f5d38e] sm:h-[480px]">Abriendo el portal 3D…</div>,
+})
+export function HeartForestGame() {
+  const reduced=useReducedMotion()??false
+  const [stage,setStage]=useState<'forest'|'chamber'|'victory'>('forest')
+  const [result,setResult]=useState<ForestResult>({relics:0,hearts:4,enemies:0})
+  const [run,setRun]=useState(0)
+  const enter=useCallback((value:ForestResult)=>{setResult(value);setStage('chamber')},[])
+  const finish=useCallback(()=>setStage('victory'),[])
+  const restart=()=>{setStage('forest');setRun(n=>n+1);setResult({relics:0,hearts:4,enemies:0})}
+  return (
+    <section id="videojuego" aria-labelledby="videojuego-title"
+      className="relative isolate overflow-hidden border-y border-[#e9c779]/30 bg-[#071b32] py-16 text-[#f6ecd3] sm:py-24">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[.1]"
+        style={{backgroundImage:'url(/textures/exo-folklore.png)',backgroundSize:'160px 180px'}}/>
+      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto mb-9 max-w-3xl text-center sm:mb-12">
+          <div className="mb-4 inline-flex items-center gap-2 font-display text-xs uppercase tracking-[.22em] text-[#f7c56c]">
+            <Gamepad2 className="size-5"/> Experiencia jugable · EXO
+          </div>
+          <h2 id="videojuego-title" className="font-display text-4xl font-semibold uppercase leading-tight sm:text-6xl">
+            El corazón del bosque
+          </h2>
+          <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-[#f6ecd3]/75 sm:text-lg">
+            Una aventura original que une dos mundos. Explora un bosque encantado en 2D, reúne tres reliquias y cruza un portal hacia una cámara 3D para romper la maldición de Koschéi.
+          </p>
+        </div>
+        <div className="mx-auto max-w-5xl overflow-hidden border border-[#e9c779]/55 bg-[#081c32] shadow-[0_30px_90px_rgba(0,0,0,.45)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e9c779]/25 bg-[#102b43] px-4 py-3 font-display text-[11px] uppercase tracking-[.15em] sm:px-6">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className={stage==='forest'?'text-[#f9ce80]':'text-[#f6ecd3]/50'}><Compass className="mr-1 inline size-4"/> I · Bosque 2D</span>
+              <span className="text-[#f6ecd3]/35">◇</span>
+              <span className={stage!=='forest'?'text-[#91e0dc]':'text-[#f6ecd3]/50'}><Sparkles className="mr-1 inline size-4"/> II · Santuario 3D</span>
+            </div>
+            {stage!=='forest'&&<button type="button" onClick={restart}
+              className="inline-flex min-h-9 items-center gap-1 border border-[#f6ecd3]/40 px-3 text-[#f6ecd3] hover:bg-white/10"><ArrowLeft className="size-4"/> Volver al inicio</button>}
+          </div>
+          <AnimatePresence mode="wait">
+            {stage==='forest'&&(
+              <motion.div key={'forest-'+run} initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}
+                transition={{duration:reduced?0:.4}}>
+                <Forest2D onPortal={enter}/>
+              </motion.div>
+            )}
+            {stage==='chamber'&&(
+              <motion.div key="chamber" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}
+                transition={{duration:reduced?0:.6}}>
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-[#143d4f] px-4 py-4 sm:px-6">
+                  <div>
+                    <p className="font-display text-xs font-semibold uppercase tracking-wider text-[#96e2df]">Santuario de las tres luces</p>
+                    <p className="mt-1 max-w-xl text-xs leading-5 text-[#f6ecd3]/80">Toca los tres cristales en este orden: <strong>Pluma → Luna → Llave</strong>. Arrastra para girar la cámara y pellizca para acercarte.</p>
+                  </div>
+                  <span className="font-display text-xs text-[#f7c56c]">Vida restante: {result.hearts} ♥</span>
+                </div>
+                <ForestChamber3D onComplete={finish} reduced={reduced}/>
+                <p className="bg-[#081c32] px-4 py-3 text-center text-xs leading-relaxed text-[#f6ecd3]/65">
+                  El santuario utiliza gráficos 3D reales. Si el movimiento te marea, puedes mantener la cámara quieta con el dedo.
+                </p>
+              </motion.div>
+            )}
+            {stage==='victory'&&(
+              <motion.div key="victory" initial={{opacity:0,scale:.92}} animate={{opacity:1,scale:1}} exit={{opacity:0}}
+                transition={{duration:reduced?0:.8}}
+                className="relative flex min-h-[440px] flex-col items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_40%,#245a62,#0a1c35_70%)] px-5 py-12 text-center">
+                <motion.div animate={reduced?undefined:{rotate:360}} transition={{duration:30,repeat:Infinity,ease:'linear'}}
+                  className="absolute size-72 rotate-45 border border-[#f6d283]/40 sm:size-96" aria-hidden="true"/>
+                <motion.div animate={reduced?undefined:{rotate:-360}} transition={{duration:38,repeat:Infinity,ease:'linear'}}
+                  className="absolute size-52 border border-[#8fe6e1]/35 sm:size-72" aria-hidden="true"/>
+                <Crown className="relative z-10 size-14 text-[#f7c56c]" aria-hidden="true"/>
+                <p className="relative z-10 mt-5 font-display text-xs uppercase tracking-[.3em] text-[#97e0dd]">El bosque ha despertado</p>
+                <h3 className="relative z-10 mt-3 font-display text-3xl font-semibold uppercase text-[#f6ecd3] sm:text-5xl">¡Has roto la maldición!</h3>
+                <p className="relative z-10 mt-5 max-w-xl font-serif text-base leading-8 text-[#f6ecd3]/85 sm:text-xl">
+                  Iván reunió la pluma, la luna y la llave. Las tres luces se unieron en el santuario, y el corazón del bosque volvió a latir. Allí donde Koschéi había dejado silencio, comenzaron a crecer nuevas historias.
+                </p>
+                <p className="relative z-10 mt-5 text-xs text-[#f7c56c]">
+                  Tres reliquias · {result.enemies} sombras vencidas · {result.hearts} corazones restantes
+                </p>
+                <button type="button" onClick={restart}
+                  className="relative z-10 mt-7 inline-flex min-h-12 items-center gap-2 bg-[#f7c56c] px-6 font-display text-xs font-semibold uppercase tracking-wider text-[#081c32] hover:bg-[#ffe6a5]">
+                  <Flame className="size-4"/> Jugar otra vez
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+        <p className="mx-auto mt-5 max-w-3xl text-center text-xs leading-6 text-[#f6ecd3]/55">
+          Primera versión jugable de EXO. Los enemigos siguen al personaje cuando se acerca; los hechizos despejan el camino. La aventura usa los controles del navegador y no solicita datos personales.
+        </p>
+      </div>
+    </section>
+  )
+}
