@@ -256,6 +256,18 @@ export function Audiovisual({ items }: { items: VideoProject[] }) {
     { x: -79, y: 101, rotate: -4, scale: 0.82, opacity: 0.7, zIndex: 2 },
     { x: -125, y: -39, rotate: -9, scale: 0.82, opacity: 0.82, zIndex: 1 },
   ]
+  // The five positions are a rotating window, not a limit of five projects.
+  // Extra Diorama clips stay accessible with the arrows or by swiping.
+  const orbitOffsets = items.length === 1 ? [0]
+    : items.length === 2 ? [0, 1]
+    : items.length === 3 ? [0, 1, -1]
+    : items.length === 4 ? [0, 1, 2, -1]
+    : [0, 1, 2, -2, -1]
+  const visibleOrbit = orbitOffsets.map((offset, slot) => ({
+    video: items[(activeIndex + offset + items.length) % items.length],
+    position: orbitPositions[slot],
+  }))
+
 
   return (
     <section id="audiovisual" aria-labelledby="audiovisual-title" className="relative overflow-hidden bg-exo-deep pb-24 pt-10 md:pb-36">
@@ -365,8 +377,7 @@ export function Audiovisual({ items }: { items: VideoProject[] }) {
                 <span className="-rotate-45 font-display text-[0.63rem] font-semibold uppercase tracking-[0.27em] text-exo-cream">EXO</span>
               </motion.div>
               <ol className="exo-orbit-ring absolute inset-0" aria-label="Seleccionar video de la órbita">
-                {items.map((video, i) => {
-                  const position = orbitPositions[(i - activeIndex + items.length) % items.length] ?? orbitPositions[2]
+                {visibleOrbit.map(({ video, position }) => {
                   const isActive = video.id === active.id
                   return (
                     <motion.li
