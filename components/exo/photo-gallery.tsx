@@ -24,14 +24,15 @@ export function PhotoGallery() {
   const [point, setPoint] = useState({ x: 0, y: 0 })
   const [direction, setDirection] = useState(1)
   const [galleryMode, setGalleryMode] = useState<'showcase' | 'grid'>('showcase')
-  const [showcaseIndex, setShowcaseIndex] = useState(0)
+  const [wheelStep, setWheelStep] = useState(0)
+  const showcaseIndex = ((wheelStep % photos.length) + photos.length) % photos.length
   const [showcaseDrag, setShowcaseDrag] = useState(0)
   const [viewerDrag, setViewerDrag] = useState(0)
   const gestureStart = useRef<{ x: number; y: number } | null>(null)
   const suppressTap = useRef(false)
   const current = selected === null ? null : photos[selected]
   const moveShowcase = (step: number) => {
-    setShowcaseIndex(prev => (prev + step + photos.length) % photos.length)
+    setWheelStep(prev => prev + step)
     setShowcaseDrag(0)
   }
   const startGesture = (event: TouchEvent<HTMLElement>) => {
@@ -129,40 +130,61 @@ export function PhotoGallery() {
             <div className="pointer-events-none absolute inset-0 opacity-[.07]"
               style={{ backgroundImage: 'url(/textures/exo-folklore.png)', backgroundSize: '180px 202px' }} />
             <p className="relative z-10 text-center font-display text-[.66rem] uppercase tracking-[.3em] text-[#F2CB84]">El archivo cobra vida</p>
-            <div className="relative mx-auto mt-6 flex h-[300px] max-w-5xl items-center justify-center sm:h-[410px] lg:h-[490px]"
+            <div
+              className="relative mx-auto mt-6 h-[320px] max-w-5xl overflow-visible sm:h-[425px] lg:h-[505px]"
               onTouchStart={startGesture}
               onTouchMove={event => updateGesture(event, false)}
               onTouchEnd={event => endGesture(event, false)}
               onTouchCancel={() => { gestureStart.current = null; setShowcaseDrag(0) }}
-              style={{ perspective: '1100px', touchAction: 'pan-y' }}>
-              {[-1, 1, 0].map((slot) => {
-                const id = (showcaseIndex + slot + photos.length) % photos.length
-                const angle = slot === -1 ? -22 : slot === 1 ? 22 : 0
-                const x = slot === -1 ? '-53%' : slot === 1 ? '53%' : '0%'
-                return (
-                  <motion.button
-                    key={slot}
-                    type="button"
-                    onClick={() => {
-                      if (suppressTap.current) { suppressTap.current = false; return }
-                      if (slot !== 0) { moveShowcase(slot); return }
-                      setDirection(1); setSelected(id)
-                    }}
-                    className="group absolute h-[84%] w-[min(52%,285px)] overflow-hidden border-[3px] border-[#F2CB84]/75 bg-[#102f45] shadow-[0_28px_50px_rgba(0,0,0,.55)] focus-visible:outline-4 focus-visible:outline-[#F2CB84] sm:w-[min(42%,350px)]"
-                    style={{ transformStyle: 'preserve-3d', zIndex: slot === 0 ? 3 : 1, touchAction: 'pan-y' }}
-                    initial={reduced ? false : { opacity: 0, y: 90, rotateY: angle * 2, scale: .8 }}
-                    animate={{ opacity: 1, y: 0, rotateY: angle, x: `calc(${x} + ${showcaseDrag * (slot === 0 ? 1 : .55)}px)`, scale: slot === 0 ? 1 : .88 }}
-                    whileHover={reduced ? undefined : { y: -12, rotateY: angle * .35, scale: slot === 0 ? 1.03 : .93 }}
-                    transition={{ duration: reduced ? 0 : .38, type: 'spring', stiffness: 170, damping: 24 }}>
-                    <Image src={photos[id].src} alt={photos[id].title} fill sizes="(min-width: 768px) 33vw, 65vw"
-                      className="object-cover transition-transform duration-700 group-hover:scale-105" />
-                    <span aria-hidden="true" className="pointer-events-none absolute inset-[9px] border border-[#FADEAA]/65" />
-                    <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#061629] via-[#061629]/80 to-transparent px-3 pb-5 pt-14 text-center font-display text-[.65rem] uppercase tracking-[.12em] sm:text-sm">
-                      {photos[id].title}
-                    </span>
-                  </motion.button>
-                )
-              })}
+              style={{ perspective: '1050px', touchAction: 'pan-y' }}
+              aria-label="Carrusel de fotografías que gira en tres dimensiones"
+            >
+              {/* Each image is a face of a REAL 3D carousel. The entire ring
+                  rotates in Y, so photos visibly turn into/out of view. */}
+              <motion.div
+                className="absolute inset-0 [--photo-radius:180px] sm:[--photo-radius:290px] lg:[--photo-radius:370px]"
+                style={{ transformStyle: 'preserve-3d' }}
+                animate={{ rotateY: reduced ? -wheelStep * 40 : -wheelStep * 40 + showcaseDrag / 5 }}
+                transition={{ type: 'spring', stiffness: reduced ? 400 : 95, damping: reduced ? 40 : 20, mass: .9 }}
+              >
+                {photos.map((photo, index) => {
+                  const isFront = index === showcaseIndex
+                  const delta = ((index - showcaseIndex + photos.length + 4) % photos.length) - 4
+                  return (
+                    <button
+                      key={photo.src}
+                      type="button"
+                      onClick={() => {
+                        if (suppressTap.current) { suppressTap.current = false; return }
+                        if (isFront) { setDirection(1); setSelected(index) }
+                        else moveShowcase(delta)
+                      }}
+                      className="group absolute left-1/2 top-1/2 h-[82%] w-[min(53vw,240px)] -translate-x-1/2 -translate-y-1/2 overflow-hidden border-[3px] border-[#F2CB84]/80 bg-[#092b43] shadow-[0_25px_55px_rgba(0,0,0,.48)] focus-visible:outline-4 focus-visible:outline-[#F2CB84] sm:w-[min(37vw,300px)] lg:w-[330px]"
+                      style={{
+                        transform: `translate(-50%, -50%) rotateY(${index * 40}deg) translateZ(var(--photo-radius))`,
+                        backfaceVisibility: 'hidden',
+                        WebkitBackfaceVisibility: 'hidden',
+                        touchAction: 'pan-y',
+                      }}
+                      aria-label={(isFront ? 'Ampliar ' : 'Girar hasta ') + photo.title}
+                    >
+                      <Image
+                        src={photo.src}
+                        alt={photo.title}
+                        fill
+                        sizes="(min-width: 1024px) 330px, (min-width: 640px) 300px, 55vw"
+                        className="pointer-events-none select-none object-cover"
+                        draggable={false}
+                      />
+                      <span aria-hidden="true" className="pointer-events-none absolute inset-[9px] border border-[#FADEAA]/60" />
+                      <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#061629] via-[#061629]/80 to-transparent px-3 pb-5 pt-16 text-center font-display text-xs uppercase tracking-[.12em] sm:text-sm">
+                        {photo.title}
+                      </span>
+                    </button>
+                  )
+                })}
+              </motion.div>
+              <div className="pointer-events-none absolute inset-x-[12%] bottom-2 h-10 rounded-full bg-[#010e1b]/55 blur-xl" />
             </div>
             <div className="relative mt-3 flex items-center justify-center gap-5">
               <button type="button" onClick={() => moveShowcase(-1)} aria-label="Fotografía anterior en la exposición"
