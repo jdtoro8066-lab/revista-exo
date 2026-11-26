@@ -154,8 +154,18 @@ function MagicCard({
               aria-label={'Revelar la historia de ' + lore.heading}
               className="group relative block h-full w-full cursor-pointer text-left focus-visible:outline-4 focus-visible:outline-offset-[-4px] focus-visible:outline-exo-red"
             >
-              {/* Solid character-specific palette color from lore.background.
-                  The animated figure and its symbolic ornaments remain visible. */}
+              {/* Original EXO folklore texture over each character's palette color,
+                  behind the illustration so it never covers the artwork. */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  backgroundImage: 'url(' + TEXTURE + ')',
+                  backgroundRepeat: 'repeat',
+                  backgroundSize: '160px 180px',
+                  opacity: 0.10,
+                }}
+              />
               <span aria-hidden="true" className="pointer-events-none absolute inset-[10px] z-20 border border-[#F6ECD3]/45" />
               <motion.span
                 className="pointer-events-none absolute inset-[1%] z-10"
@@ -175,8 +185,13 @@ function MagicCard({
             </button>
           </div>
 
-          {/* The back is a legible folklore story card. */}
+          {/* Double-click the story side to return; the Volver button remains available. */}
           <div
+            onDoubleClick={(event) => {
+              if (!flipped || (event.target as HTMLElement).closest('button')) return
+              turn(false)
+            }}
+            title={flipped ? 'Doble clic para volver al frente' : undefined}
             className="absolute inset-0 overflow-hidden border border-[#FBB728]/75 bg-[#092D49] text-[#F6ECD3] shadow-[0_22px_45px_rgba(0,0,0,0.35)]"
             style={{
               transform: reduced ? undefined : 'rotateY(180deg)',
@@ -186,7 +201,7 @@ function MagicCard({
             }}
           >
             <div aria-hidden="true" className="pointer-events-none absolute inset-[9px] border border-[#FBB728]/40" />
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.08]" style={{ backgroundImage: 'url(' + TEXTURE + ')', backgroundSize: '175px 197px' }} />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-[0.06]" style={{ backgroundImage: 'url(' + TEXTURE + ')', backgroundSize: '160px 180px', backgroundRepeat: 'repeat' }} />
             <div className="relative flex h-full flex-col items-center px-5 pb-5 pt-6 text-center sm:px-6 sm:pt-8">
               <Sparkles className="mb-3 size-6 shrink-0 text-[#FBB728]" aria-hidden="true" />
               <p className="font-display text-[0.57rem] uppercase tracking-[0.24em] text-[#FBB728]">Cuentos de la tradición eslava</p>

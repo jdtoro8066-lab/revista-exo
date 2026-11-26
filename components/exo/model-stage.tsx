@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Center, ContactShadows, Environment, Float, Html, Lightformer, OrbitControls, useGLTF } from '@react-three/drei'
+import { Center, ContactShadows, Environment, Html, Lightformer, OrbitControls, PerformanceMonitor, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { ModelProject } from '@/lib/content'
@@ -27,9 +27,6 @@ const TIMING: Record<MotionLevel, { intro: number; enter: number; exit: number; 
 
 const DEFAULT_DIR = new THREE.Vector3(0, 0.14, 1).normalize()
 const ORIGIN = new THREE.Vector3()
-
-const easeOut = (t: number) => 1 - Math.pow(1 - t, 3)
-const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 
 function lathe(points: [number, number][]) {
   return new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), 64)
@@ -188,12 +185,9 @@ function applyOpacity(root: THREE.Object3D, cache: Map<THREE.Material, MaterialS
   })
 }
 
+/** Show the selected model without floating, sweeping, fading or position animation. */
 function Slot({
   id,
-  active,
-  intro,
-  level,
-  interactedRef,
   onMeasure,
   children,
 }: {
@@ -204,83 +198,26 @@ function Slot({
   interactedRef: RefObject<boolean>
   onMeasure: (id: string, m: Measure) => void
   children: ReactNode
+  fadeMaterials?: boolean
 }) {
-  const outer = useRef<THREE.Group>(null)
-  const inner = useRef<THREE.Group>(null)
-  const cache = useMemo(() => new Map<THREE.Material, MaterialState>(), [])
-  const state = useRef({ p: 0, from: 0, t: 1, phase: 'idle' as 'idle' | 'enter' | 'exit', intro: false, introUsed: false, rotFrom: 0, frozen: false, alpha: -1, measured: false })
+  const content = useRef<THREE.Group>(null)
+  const measured = useRef(false)
   const box = useMemo(() => new THREE.Box3(), [])
   const size = useMemo(() => new THREE.Vector3(), [])
 
-  useEffect(() => {
-    const s = state.current
-    s.phase = active ? 'enter' : 'exit'
-    s.from = s.p
-    s.t = 0
-    s.frozen = false
-    if (active) {
-      s.intro = intro && !s.introUsed
-      s.introUsed = true
-      if (s.p < 0.01) {
-        const sweep = level === 'full' ? (s.intro ? -Math.PI * 0.7 : -0.45) : level === 'lite' ? -0.25 : 0
-        s.rotFrom = sweep
-      } else {
-        s.rotFrom = outer.current?.rotation.y ?? 0
-      }
-    }
-  }, [active, intro, level])
-
-  useFrame((_, rawDt) => {
-    const g = outer.current
-    const content = inner.current
-    if (!g || !content) return
-    const s = state.current
-    const dt = Math.min(rawDt, 0.1)
-    const timing = TIMING[level]
-
-    if (s.phase !== 'idle') {
-      const span = s.phase === 'enter' ? (s.intro ? timing.intro : timing.enter) * Math.max(1 - s.from, 0.2) : timing.exit * Math.max(s.from, 0.2)
-      s.t = Math.min(s.t + dt / span, 1)
-      s.p = s.phase === 'enter' ? s.from + (1 - s.from) * s.t : s.from * (1 - s.t)
-      if (s.t >= 1) s.phase = 'idle'
-    }
-
-    const e = easeOut(s.p)
-    const depth = level === 'none' ? 0 : 1
-    g.scale.setScalar(depth ? 0.8 + 0.2 * e : 1)
-    g.position.z = -2.4 * (1 - e) * depth
-    g.position.y = (s.intro ? -0.7 : -0.2) * (1 - e) * depth
-
-    if (active && !s.frozen) {
-      if (interactedRef.current && s.phase === 'enter') s.frozen = true
-      else g.rotation.y = s.rotFrom * (1 - easeInOut(s.phase === 'idle' ? 1 : s.t))
-    }
-
-    const alpha = Math.min(1, e * 1.15)
-    g.visible = s.p > 0.002
-    if (Math.abs(alpha - s.alpha) > 0.001) {
-      applyOpacity(content, cache, alpha)
-      s.alpha = alpha
-    }
-
-    if (!s.measured) {
-      box.setFromObject(content)
-      if (!box.isEmpty()) {
-        box.getSize(size)
-        const scale = g.scale.x || 1
-        onMeasure(id, { radius: size.length() / 2 / scale, bottom: -size.y / 2 / scale })
-        s.measured = true
-      }
-    }
+  useFrame(() => {
+    if (measured.current || !content.current) return
+    box.setFromObject(content.current)
+    if (box.isEmpty()) return
+    box.getSize(size)
+    if (size.lengthSq() === 0) return
+    onMeasure(id, { radius: size.length() / 2, bottom: -size.y / 2 })
+    measured.current = true
   })
 
   return (
-    <group ref={outer} visible={false}>
-      <group ref={inner}>
-        <Float enabled={level !== 'none'} speed={1.3} rotationIntensity={0.12} floatIntensity={0.35}>
-          <Center>{children}</Center>
-        </Float>
-      </group>
+    <group ref={content}>
+      <Center>{children}</Center>
     </group>
   )
 }
@@ -316,6 +253,8 @@ function CameraRig({
       const c = controls.current
       if (!c) return
       const current = camera.position.distanceTo(c.target)
+      // The zoom controls always approach the center of the selected character.
+      // Otherwise a previous right-click pan can send the camera into empty space.
       rig.current.dist = THREE.MathUtils.clamp(current * factor, c.minDistance, c.maxDistance)
       rig.current.dir = null
       rig.current.animating = true
@@ -339,13 +278,16 @@ function CameraRig({
       if (m) {
         const vFov = THREE.MathUtils.degToRad(camera.fov)
         const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect)
-        r.fitDist = (m.radius / Math.sin(Math.min(vFov, hFov) / 2)) * 1.04
+        // Keep the full character comfortably framed with extra space around it.
+        r.fitDist = (m.radius / Math.sin(Math.min(vFov, hFov) / 2)) * 1.5
         r.dist = r.fitDist
         r.animating = true
         r.fitted = displayed
         r.shadowY = m.bottom - 0.08
-        c.minDistance = m.radius * 1.3
-        c.maxDistance = r.fitDist * 2.2
+        // Permit closer manual zoom without inserting a custom camera collision handler.
+        // OrbitControls keeps rotate, pan and zoom independent.
+        c.minDistance = Math.max(m.radius * 0.85, 0.05)
+        c.maxDistance = Math.max(r.fitDist * 2.2, c.minDistance * 1.25)
       }
     }
 
@@ -380,7 +322,6 @@ export default function ModelStage({
   handleRef,
   onInteract,
   onReady,
-  preview = false,
 }: {
   entries: StageEntry[]
   activeKey: string
@@ -391,9 +332,13 @@ export default function ModelStage({
   handleRef: RefObject<StageHandle | null>
   onInteract: () => void
   onReady: () => void
-  preview?: boolean
 }) {
   const [displayed, setDisplayed] = useState<string | null>(activeKey)
+  // Scale render resolution to observed device FPS without changing the GLB asset.
+  const [qualityFactor, setQualityFactor] = useState(0.6)
+  const activeEntry = entries.find((entry) => entry.key === activeKey)
+  const isHeavyGlb = Boolean(activeEntry?.url || activeEntry?.model?.modelUrl)
+  const dpr = isHeavyGlb ? 0.65 + qualityFactor * 0.6 : 0.85 + qualityFactor * 0.65
   const [introKey] = useState(activeKey)
   const controls = useRef<OrbitControlsImpl | null>(null)
   const measures = useRef<Record<string, Measure>>({})
@@ -406,31 +351,40 @@ export default function ModelStage({
     if (shownKey.current === activeKey) return
     shownKey.current = activeKey
     setDisplayed(null)
-    const timer = window.setTimeout(() => setDisplayed(activeKey), TIMING[level].swap)
+    const timer = window.setTimeout(() => setDisplayed(activeKey), 80)
     return () => window.clearTimeout(timer)
   }, [activeKey, level])
 
   return (
     <Canvas
-      shadows={!preview}
-      dpr={preview ? [1, 1] : level === 'full' ? [1, 2] : [1, 1.5]}
+      shadows={!isHeavyGlb}
+      dpr={Math.min(dpr, level === 'full' ? 1.5 : 1.15)}
       frameloop={paused ? 'never' : 'always'}
-      camera={{ position: [0, 0.9, 8], fov: 36 }}
+      camera={{ position: [0, 1.1, 11], fov: 36, near: 0.01 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       onCreated={onReady}
     >
+      <PerformanceMonitor
+        factor={0.6}
+        step={0.15}
+        flipflops={4}
+        bounds={(refreshRate) => refreshRate > 90 ? [45, 75] : [32, 53]}
+        onChange={({ factor }) => setQualityFactor(factor)}
+        onFallback={() => setQualityFactor(0)}
+      />
       <ambientLight intensity={0.3} />
-      <spotLight position={[4, 6, 4]} angle={0.4} penumbra={1} intensity={60} castShadow color={CREAM} shadow-mapSize={[1024, 1024]} />
+      <spotLight position={[4, 6, 4]} angle={0.4} penumbra={1} intensity={60} castShadow={!isHeavyGlb} color={CREAM} shadow-mapSize={[1024, 1024]} />
       <pointLight position={[-4, 1, -2]} intensity={20} color={RED} />
       <directionalLight position={[0, 3, -5]} intensity={1.2} color={CREAM} />
 
-      {entries.map((entry) => (
+      {entries.filter((entry) => entry.key === displayed).map((entry) => (
         <Slot
           key={entry.key}
           id={entry.key}
           active={displayed === entry.key}
           intro={entry.key === introKey}
           level={level}
+          fadeMaterials={!entry.url && !entry.model?.modelUrl}
           interactedRef={interacted}
           onMeasure={(id, m) => {
             measures.current[id] = m
@@ -449,11 +403,11 @@ export default function ModelStage({
       ))}
 
       <group ref={shadow} position={[0, -1.45, 0]}>
-        {!preview && <ContactShadows opacity={0.55} scale={9} blur={2.6} far={3} resolution={512} color="#000" />}
+        {!isHeavyGlb && <ContactShadows opacity={0.55} scale={9} blur={2.6} far={3} resolution={256} color="#000" />}
       </group>
 
       <Suspense fallback={null}>
-        <Environment resolution={preview ? 64 : 256}>
+        <Environment resolution={64}>
           <Lightformer form="rect" intensity={3} position={[0, 4, 3]} scale={[6, 2, 1]} color={CREAM} />
           <Lightformer form="rect" intensity={2} position={[-4, 1, -2]} scale={[2, 4, 1]} color={RED} />
           <Lightformer form="rect" intensity={1.5} position={[4, 0, 2]} scale={[2, 4, 1]} color={BLUE} />
@@ -461,7 +415,6 @@ export default function ModelStage({
       </Suspense>
 
       <OrbitControls
-        enabled={!preview}
         ref={controls as never}
         makeDefault
         enablePan
@@ -470,7 +423,8 @@ export default function ModelStage({
         mouseButtons={{ LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }}
         touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
         enableZoom={zoomEnabled}
-        zoomSpeed={0.6}
+        zoomSpeed={0.45}
+        zoomToCursor={false}
         rotateSpeed={0.7}
         autoRotate={autoRotate && displayed !== null}
         autoRotateSpeed={0.6}

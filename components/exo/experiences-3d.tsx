@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useInView, useReducedMotion, useScroll, useTransform, type Variants } from 'motion/react'
-import { ChevronLeft, ChevronRight, Maximize2, Minimize2, Minus, Move, Pause, Play, Plus, RotateCcw, Upload } from 'lucide-react'
+import { Maximize2, Minimize2, Minus, Move, Pause, Play, Plus, RotateCcw, Upload } from 'lucide-react'
 import type { ModelProject } from '@/lib/content'
 import { toggleFullscreen, useMediaQuery } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
@@ -133,14 +133,11 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
   const sectionRef = useRef<HTMLElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const handleRef = useRef<StageHandle | null>(null)
-  const previewHandleRef = useRef<StageHandle | null>(null)
-  const swipeStart = useRef<number | null>(null)
-  const swipeConsumed = useRef(false)
   const wheelTimer = useRef<number | undefined>(undefined)
 
   const [activeKey, setActiveKey] = useState(items[0].id)
   const [uploaded, setUploaded] = useState<Uploaded | null>(null)
-  const [autoRotate, setAutoRotate] = useState(true)
+  const [autoRotate, setAutoRotate] = useState(false)
   const [interacted, setInteracted] = useState(false)
   const [engaged, setEngaged] = useState(false)
   const [wheelHint, setWheelHint] = useState(false)
@@ -167,16 +164,6 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
       : null
   const pieceNumber = isUploadActive ? items.length + 1 : activeIndex + 1
   const total = items.length + (uploaded ? 1 : 0)
-  const activeEntryIndex = entries.findIndex((entry) => entry.key === activeKey)
-  // Show a real second 3D model in the receding card, not a placeholder image.
-  // All existing models and the local upload remain accessible in the list.
-  const neighborIndex = entries.length > 1 ? (Math.max(0, activeEntryIndex) + 1) % entries.length : -1
-  const neighbor = neighborIndex >= 0 ? entries[neighborIndex] : null
-  const selectRelative = (direction: number) => {
-    if (entries.length < 2) return
-    const currentIndex = Math.max(0, entries.findIndex((entry) => entry.key === activeKey))
-    select(entries[(currentIndex + direction + entries.length) % entries.length].key)
-  }
 
   useEffect(() => {
     const onChange = () => setIsFullscreen(document.fullscreenElement === stageRef.current)
@@ -224,7 +211,7 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
           <SectionHeading
             eyebrow="Sala de volumen"
             title="Experiencias 3D"
-            description="Explora las figuras en profundidad: una pieza protagonista y la siguiente en segundo plano. Toca la vista secundaria para cambiar, gira y acércate a cada modelo."
+            description="Objetos del relato expuestos en el espacio. Gíralos, acércate y recorre cada pieza de la colección."
           />
         </div>
 
@@ -246,83 +233,22 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
               className="relative aspect-[4/5] overflow-hidden border border-exo-cream/10 bg-[radial-gradient(circle_at_50%_42%,#0a5f8f_0%,#062D4B_62%)] sm:aspect-[4/3] md:aspect-[16/11] [&:fullscreen]:aspect-auto"
             >
               {mountStage ? (
-                <>
-                  {/* The primary 3D model remains interactive. The second model
-                      occupies a smaller, receding stage inspired by the video. */}
-                  <motion.div
-                    className="absolute inset-y-0 left-0 w-[88%] sm:w-[82%] [--stage-depth:1]"
-                    initial={false}
-                    animate={{ x: reduced ? '0%' : '-2%', scale: 1, opacity: 1 }}
-                    transition={{ duration: reduced ? 0 : 0.85, ease: EASE }}
-                  >
-                    <ModelStage
-                      entries={entries}
-                      activeKey={activeKey}
-                      autoRotate={autoRotate && !reduced}
-                      level={level}
-                      zoomEnabled={zoomEnabled}
-                      paused={!stageVisible}
-                      handleRef={handleRef}
-                      onInteract={() => {
-                        setInteracted(true)
-                        setAutoRotate(false)
-                      }}
-                      onReady={() => setReady(true)}
-                    />
-                  </motion.div>
-                  {neighbor && (
-                    <motion.div
-                      key={'neighbor-' + neighbor.key}
-                      className="absolute right-[2%] top-[21%] z-10 h-[48%] w-[34%] overflow-hidden border border-exo-cream/25 bg-[#05263F]/75 shadow-[-22px_15px_50px_rgba(0,0,0,0.5)] backdrop-blur-sm sm:right-[3%] sm:top-[17%] sm:h-[56%] sm:w-[31%]"
-                      initial={reduced ? false : { x: 100, scale: 0.68, opacity: 0, filter: 'blur(7px)' }}
-                      animate={{ x: 0, scale: 1, opacity: 0.85, filter: 'blur(0.8px)' }}
-                      exit={reduced ? undefined : { x: -70, scale: 0.72, opacity: 0, filter: 'blur(6px)' }}
-                      transition={{ duration: reduced ? 0 : 0.8, ease: EASE }}
-                      onTouchStart={(event) => { swipeStart.current = event.touches[0]?.clientX ?? null }}
-                      onTouchEnd={(event) => {
-                        const startX = swipeStart.current
-                        swipeStart.current = null
-                        if (startX === null) return
-                        const moved = event.changedTouches[0]?.clientX - startX
-                        if (moved !== undefined && Math.abs(moved) > 45) {
-                          swipeConsumed.current = true
-                          selectRelative(moved < 0 ? 1 : -1)
-                        }
-                      }}
-                    >
-                      <div className="pointer-events-none absolute inset-0">
-                        <ModelStage
-                          entries={[neighbor]}
-                          activeKey={neighbor.key}
-                          preview
-                          autoRotate={!reduced}
-                          level={reduced ? 'none' : 'lite'}
-                          zoomEnabled={false}
-                          paused={!stageVisible}
-                          handleRef={previewHandleRef}
-                          onInteract={() => {}}
-                          onReady={() => {}}
-                        />
-                      </div>
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-exo-deep via-exo-deep/80 to-transparent px-3 pb-4 pt-16 text-center">
-                        <p className="font-display text-[0.55rem] uppercase tracking-[0.19em] text-exo-cream/70">Siguiente pieza</p>
-                        <p className="mt-1 text-balance font-display text-[0.65rem] font-semibold uppercase text-exo-cream">{neighbor.model?.title ?? uploaded?.name ?? 'Modelo 3D'}</p>
-                      </div>
-                      <button
-                        type="button"
-                        className="absolute inset-0 cursor-pointer focus-visible:outline-4 focus-visible:outline-offset-[-4px] focus-visible:outline-exo-cream"
-                        aria-label={'Traer al frente: ' + (neighbor.model?.title ?? uploaded?.name ?? 'modelo 3D')}
-                        onClick={() => {
-                          if (swipeConsumed.current) {
-                            swipeConsumed.current = false
-                            return
-                          }
-                          select(neighbor.key)
-                        }}
-                      />
-                    </motion.div>
-                  )}
-                </>
+                <div className="absolute inset-0">
+                  <ModelStage
+                    entries={entries}
+                    activeKey={activeKey}
+                    autoRotate={autoRotate && !reduced}
+                    level={level}
+                    zoomEnabled={zoomEnabled}
+                    paused={!stageVisible}
+                    handleRef={handleRef}
+                    onInteract={() => {
+                      setInteracted(true)
+                      setAutoRotate(false)
+                    }}
+                    onReady={() => setReady(true)}
+                  />
+                </div>
               ) : null}
 
               <AnimatePresence>
@@ -342,17 +268,6 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
               {swaps > 0 && !reduced ? <SwapOrnament key={swaps} id={swaps} /> : null}
 
               <FrameCorners />
-
-              {entries.length > 1 && (
-                <div className="absolute right-3 top-3 z-20 flex items-center gap-1.5">
-                  <button type="button" className={cn(toolButton, 'size-9 justify-center px-0')} aria-label="Modelo anterior" onClick={() => selectRelative(-1)}>
-                    <ChevronLeft className="size-4" aria-hidden="true" />
-                  </button>
-                  <button type="button" className={cn(toolButton, 'size-9 justify-center px-0')} aria-label="Modelo siguiente" onClick={() => selectRelative(1)}>
-                    <ChevronRight className="size-4" aria-hidden="true" />
-                  </button>
-                </div>
-              )}
 
               <div className="pointer-events-none absolute left-6 top-6 flex items-center gap-3 font-display text-[0.6rem] uppercase tracking-[0.3em] text-exo-cream/60">
                 <span className="size-1.5 rotate-45 bg-exo-red" aria-hidden="true" />
