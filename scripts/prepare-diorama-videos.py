@@ -43,6 +43,19 @@ def info(path):
 
 def title_for(name, index):
     stem = Path(name).stem
+    known_titles = {
+        "AVE": "Diorama · Ave fantástica",
+        "Baba_Yaga": "Diorama · Baba Yagá",
+        "hoshei_el_inmortal": "Diorama · Koschéi el Inmortal",
+        "lobo": "Diorama · Lobo Gris",
+        "PRINCIPE_IVAN": "Diorama · Príncipe Iván",
+        "vasilisa": "Diorama · Vasilisa",
+        "turntable_scene_epic": "Diorama · Escena giratoria",
+    }
+    if stem in known_titles:
+        return known_titles[stem]
+    if stem.lower().startswith("grabación de pantalla"):
+        return "Diorama · Grabación del proceso"
     clean = re.sub(r"[_-]+", " ", stem).strip()
     clean = re.sub(r"\s+", " ", clean)
     if clean.lower() in {"diorama", "video", "clip", "final", "export"}:
@@ -99,6 +112,18 @@ def prepare():
                     # Never extract paths from ZIP directly (zip-slip prevention).
                     with archive.open(entry, "r") as source, src.open("wb") as destination:
                         shutil.copyfileobj(source, destination, length=1024 * 1024)
+                    original_video = ROOT / "public/videos/Diorama.mp4"
+                    if original_video.is_file() and src.stat().st_size == original_video.stat().st_size:
+                        def digest(file):
+                            h = hashlib.sha256()
+                            with file.open("rb") as stream:
+                                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                                    h.update(chunk)
+                            return h.digest()
+                        if digest(src) == digest(original_video):
+                            skips.append({"filename": entry.filename, "reason": "Already published as Diorama.mp4"})
+                            print(f"DUPLICATE {entry.filename}: already in Audiovisual", flush=True)
+                            continue
                     meta = info(src)
                     if not any(s.get("codec_type") == "video" for s in meta.get("streams", [])):
                         raise ValueError("No video stream")
