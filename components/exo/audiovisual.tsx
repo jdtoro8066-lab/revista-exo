@@ -224,7 +224,7 @@ export function KoscheiIvanChase({
     let chaseY = 0
     let lastIvanX = 0
     let lastMagic = 0
-    const cursor = { x: 0, time: -100000 }
+    const cursor = { x: 0, y: 0, time: -100000, touch: false, active: false }
     const observer = new IntersectionObserver((entries) => {
       visible = entries[0]?.isIntersecting ?? false
       if (visible && !raf && !document.hidden) raf = requestAnimationFrame(tick)
@@ -232,13 +232,25 @@ export function KoscheiIvanChase({
     observer.observe(stage)
 
     const trackPointer = (event: globalThis.PointerEvent) => {
-      if (event.pointerType === 'touch') return
+      if (event.pointerType === 'touch' && !cursor.active) return
       const rect = stage.getBoundingClientRect()
       if (event.clientX >= rect.left && event.clientX <= rect.right &&
           event.clientY >= rect.top && event.clientY <= rect.bottom) {
         cursor.x = event.clientX - rect.left
+        cursor.y = event.clientY - rect.top
+        cursor.touch = event.pointerType === 'touch'
         cursor.time = performance.now()
       }
+    }
+    const touchStart = (event: globalThis.PointerEvent) => {
+      if (event.pointerType !== 'touch') return
+      cursor.active = true
+      trackPointer(event)
+      const element = event.currentTarget as HTMLElement
+      element.setPointerCapture?.(event.pointerId)
+    }
+    const touchEnd = (event: globalThis.PointerEvent) => {
+      if (event.pointerType === 'touch') cursor.active = false
     }
 
     function tick(time: number) {
@@ -254,13 +266,18 @@ export function KoscheiIvanChase({
       const t = time / 1000
       // The characters run across the foreground of their dedicated scene.
       const center = playing ? width * (compact ? 0.63 : 0.77) : width * 0.58
-      const steer = time - cursor.time < 1800 && !playing
+      const touchControl = cursor.touch && (cursor.active || time - cursor.time < 1400)
+      const steer = time - cursor.time < 1800 && !playing && !cursor.touch
         ? (cursor.x < width * 0.5 ? 1 : -1) * Math.min(48, width * 0.10)
         : 0
-      const ivanX = Math.max(55, Math.min(width - 55,
-        center + Math.sin(t * 0.95) * travel + Math.sin(t * 1.83) * travel * 0.26 + steer))
-      // Keep the artwork clearly inside the actual stage, above its caption.
-      const ivanY = height * (compact ? 0.45 : 0.49) + Math.sin(t * 2.1) * (compact ? 9 : 17)
+      const autoX = center + Math.sin(t * 0.95) * travel + Math.sin(t * 1.83) * travel * 0.26 + steer
+      const autoY = height * (compact ? 0.45 : 0.49) + Math.sin(t * 2.1) * (compact ? 9 : 17)
+      // On touch screens the finger directly guides Iván's escape, while
+      // Koschéi keeps chasing him. The scene resumes on its own after release.
+      const ivanX = Math.max(compact ? 46 : 72, Math.min(width - (compact ? 46 : 72),
+        touchControl ? cursor.x : autoX))
+      const ivanY = Math.max(compact ? 105 : 125, Math.min(height - (compact ? 92 : 110),
+        touchControl ? cursor.y : autoY))
       const direction = ivanX >= lastIvanX ? 1 : -1
       lastIvanX = ivanX
       const lead = compact ? 78 : 148
@@ -306,10 +323,16 @@ export function KoscheiIvanChase({
     // The overlay is pointer-transparent; pointer tracking belongs to its stage.
     const pointerSurface = stage.parentElement ?? stage
     pointerSurface.addEventListener('pointermove', trackPointer, { passive: true })
+    pointerSurface.addEventListener('pointerdown', touchStart)
+    pointerSurface.addEventListener('pointerup', touchEnd)
+    pointerSurface.addEventListener('pointercancel', touchEnd)
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
       observer.disconnect()
       pointerSurface.removeEventListener('pointermove', trackPointer)
+      pointerSurface.removeEventListener('pointerdown', touchStart)
+      pointerSurface.removeEventListener('pointerup', touchEnd)
+      pointerSurface.removeEventListener('pointercancel', touchEnd)
       document.removeEventListener('visibilitychange', onVisibility)
       cancelAnimationFrame(raf)
     }
