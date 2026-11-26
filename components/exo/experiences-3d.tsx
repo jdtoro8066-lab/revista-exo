@@ -1,7 +1,7 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useInView, useReducedMotion, useScroll, useTransform, type Variants } from 'motion/react'
 import { Maximize2, Minimize2, Minus, Move, Pause, Play, Plus, RotateCcw, Upload } from 'lucide-react'
 import type { ModelProject } from '@/lib/content'
@@ -147,6 +147,21 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
 
   const mountStage = useInView(stageRef, { once: true, margin: '200px' })
   const stageVisible = useInView(stageRef, { margin: '100px' })
+  // Fetch the first model only when a visitor approaches this section.
+  // Keep other models on demand so the whole page stays responsive.
+  const nearGallery = useInView(sectionRef, { once: true, margin: '850px 0px' })
+  const prefetchedModels = useRef(new Set<string>())
+  const warmModel = useCallback((url: string) => {
+    if (prefetchedModels.current.has(url)) return
+    prefetchedModels.current.add(url)
+    void import('./model-stage')
+      .then(({ preloadExoModel }) => preloadExoModel(url))
+      .catch(() => prefetchedModels.current.delete(url))
+  }, [])
+
+  useEffect(() => {
+    if (nearGallery && items[0]?.modelUrl) warmModel(items[0].modelUrl)
+  }, [nearGallery, items, warmModel])
   const scroll = useScrollStyles(sectionRef, reduced)
 
   const entries = useMemo<StageEntry[]>(
@@ -423,6 +438,14 @@ export function Experiences3D({ items }: { items: ModelProject[] }) {
                       <button
                         type="button"
                         onClick={() => select(item.key)}
+                        onPointerEnter={() => {
+                          const url = items.find((m) => m.id === item.key)?.modelUrl
+                          if (url) warmModel(url)
+                        }}
+                        onFocus={() => {
+                          const url = items.find((m) => m.id === item.key)?.modelUrl
+                          if (url) warmModel(url)
+                        }}
                         aria-current={isActive ? 'true' : undefined}
                         className="group relative flex w-full items-center justify-between gap-4 py-4 pl-5 pr-2 text-left focus-visible:outline-2 focus-visible:outline-exo-cream"
                       >
