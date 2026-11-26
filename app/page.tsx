@@ -8,6 +8,7 @@ import { IllustrationsGallery } from '@/components/exo/illustrations-gallery'
 import { Audiovisual } from '@/components/exo/audiovisual'
 import { DestinyLoom } from '@/components/exo/destiny-loom'
 import { StoryObservatory } from '@/components/exo/story-observatory'
+import { EnchantedMirrorCabinet } from '@/components/exo/enchanted-mirror-cabinet'
 import { Experiences3D } from '@/components/exo/experiences-3d'
 import { Projects } from '@/components/exo/projects'
 import { About } from '@/components/exo/about'
@@ -24,6 +25,7 @@ export default function Page() {
         <IllustrationsGallery items={illustrations} />
         <DestinyLoom />
         <StoryObservatory />
+        <EnchantedMirrorCabinet />
         <Audiovisual items={videos} />
         <Experiences3D items={models} />
         <Projects items={projects} />
