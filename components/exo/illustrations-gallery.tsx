@@ -9,6 +9,7 @@ import { IllustrationExperience } from './illustration-puzzle'
 import { FolkloreCinematicArt } from './folklore-cinematic-art'
 import { SectionHeading } from './ornaments'
 import { KoscheiIvanChase } from './audiovisual'
+import { FolkloreSpellFormation } from './folklore-spell-formation'
 
 type CardStory = {
   heading: string
@@ -276,6 +277,7 @@ function MagicCard({
 export function IllustrationsGallery({ items }: { items: Illustration[] }) {
   const [fieldColor, setFieldColor] = useState('#1770AC')
   const [chaseMagic, setChaseMagic] = useState(0)
+  const [sceneMode, setSceneMode] = useState<'ritual' | 'chase'>('ritual')
   const [openIndex, setOpenIndex] = useState<number | null>(null)
   const reduced = useReducedMotion() ?? false
   const open = openIndex !== null
@@ -292,7 +294,7 @@ export function IllustrationsGallery({ items }: { items: Illustration[] }) {
           <SectionHeading
             eyebrow="Galería encantada"
             title="Ilustraciones"
-            description="Descubre seis cartas de cuentos eslavos, sus relatos y sus colores. Amplía cada ilustración y resuelve su rompecabezas para recibir un mensaje mágico."
+            description="Descubre seis cartas de cuentos eslavos y sus relatos. Al final de esta galería, reúne a los personajes para crear hechizos de ornamentos rusos o juega la persecución de Iván."
           />
         </div>
 
@@ -335,27 +337,47 @@ export function IllustrationsGallery({ items }: { items: Illustration[] }) {
             ))}
           </ol>
 
-          {/* A living moment from the same illustrated story — inside the
-              existing Illustrations exhibition, not a separate site section. */}
+          {/* One interactive space in the existing illustration gallery.
+              Default: all six characters unite to conjure folklore patterns.
+              The Iván/Koschéi chase remains playable on phones. */}
           <div className="relative z-10 mt-10 overflow-hidden border border-[#FBB728]/45 bg-[#092D49] shadow-[0_20px_45px_rgba(0,0,0,0.26)] sm:mt-12">
-            <div className="relative h-[350px] touch-none overscroll-contain overflow-hidden sm:h-[450px] lg:h-[500px]"
-              role="group" aria-label="Iván huye de Koschéi: escena animada de las ilustraciones">
-              <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_68%,rgba(22,114,172,0.5),transparent_64%),linear-gradient(180deg,#091d39,#174257)]" />
-              <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-20"
-                style={{ backgroundImage: 'url(' + TEXTURE + ')', backgroundRepeat: 'repeat', backgroundSize: '160px 180px' }} />
-              <motion.div key={chaseMagic} aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_55%,rgba(245,91,197,0.32),transparent_55%)]"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: chaseMagic % 2 ? 0.7 : 0.24 }}
-                transition={{ duration: 0.55 }} />
-              <p className="pointer-events-none absolute inset-x-3 top-4 z-40 text-center font-display text-xs font-semibold uppercase tracking-[0.2em] text-[#FBB728] sm:top-6 sm:text-sm">
-                Iván escapa · Koschéi lo persigue
-              </p>
-              <KoscheiIvanChase playing={false} reducedMotion={reduced} onMagic={() => setChaseMagic((value) => value + 1)} />
-              <p className="pointer-events-none absolute inset-x-3 bottom-3 z-40 mx-auto max-w-lg bg-[#092D49]/85 px-4 py-3 text-center text-xs leading-relaxed text-[#F6ECD3] sm:bottom-5">
-                En computador, mueve el cursor. En celular, toca y arrastra para guiar a Iván y escapar de Koschéi.
-              </p>
+            <div className="flex flex-wrap items-center justify-center gap-2 border-b border-[#FBB728]/35 bg-[#071e37] px-3 py-3 font-display text-xs uppercase tracking-[0.12em] sm:justify-between sm:px-5">
+              <span className="text-[#FBB728]">Los personajes cobran vida</span>
+              <div className="flex items-center gap-2" role="group" aria-label="Elegir experiencia interactiva">
+                <button type="button" onClick={() => setSceneMode('ritual')}
+                  aria-pressed={sceneMode === 'ritual'}
+                  className={'min-h-10 border px-3 py-2 transition-colors ' + (sceneMode === 'ritual' ? 'border-[#FBB728] bg-[#FBB728]/15 text-[#FBB728]' : 'border-[#F6ECD3]/35 text-[#F6ECD3] hover:bg-[#F6ECD3]/10')}>
+                  Hechizo colectivo
+                </button>
+                <button type="button" onClick={() => setSceneMode('chase')}
+                  aria-pressed={sceneMode === 'chase'}
+                  className={'min-h-10 border px-3 py-2 transition-colors ' + (sceneMode === 'chase' ? 'border-[#FBB728] bg-[#FBB728]/15 text-[#FBB728]' : 'border-[#F6ECD3]/35 text-[#F6ECD3] hover:bg-[#F6ECD3]/10')}>
+                  Persecución
+                </button>
+              </div>
             </div>
+            {sceneMode === 'ritual' ? (
+              <FolkloreSpellFormation characters={items} />
+            ) : (
+              <div className="relative h-[350px] touch-none overscroll-contain overflow-hidden sm:h-[450px] lg:h-[500px]"
+                role="group" aria-label="Iván huye de Koschéi: escena interactiva de las ilustraciones">
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_68%,rgba(22,114,172,0.5),transparent_64%),linear-gradient(180deg,#091d39,#174257)]" />
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-20"
+                  style={{ backgroundImage: 'url(' + TEXTURE + ')', backgroundRepeat: 'repeat', backgroundSize: '160px 180px' }} />
+                <motion.div key={chaseMagic} aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_55%,rgba(245,91,197,0.32),transparent_55%)]"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: chaseMagic % 2 ? 0.7 : 0.24 }}
+                  transition={{ duration: 0.55 }} />
+                <p className="pointer-events-none absolute inset-x-3 top-4 z-40 text-center font-display text-xs font-semibold uppercase tracking-[0.2em] text-[#FBB728] sm:top-6 sm:text-sm">
+                  Iván escapa · Koschéi lo persigue
+                </p>
+                <KoscheiIvanChase playing={false} reducedMotion={reduced} onMagic={() => setChaseMagic((value) => value + 1)} />
+                <p className="pointer-events-none absolute inset-x-3 bottom-3 z-40 mx-auto max-w-lg bg-[#092D49]/85 px-4 py-3 text-center text-xs leading-relaxed text-[#F6ECD3] sm:bottom-5">
+                  En computador, mueve el cursor. En celular, toca y arrastra para guiar a Iván y escapar de Koschéi.
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </div>
