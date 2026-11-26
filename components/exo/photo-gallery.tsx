@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent, type TouchEvent } from 'react'
 import Image from 'next/image'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from 'motion/react'
 import { Camera, ChevronLeft, ChevronRight, Expand, Layers3, X } from 'lucide-react'
 import { SectionHeading } from './ornaments'
 
@@ -20,6 +20,12 @@ const photos = [
 
 export function PhotoGallery() {
   const reduced = useReducedMotion() ?? false
+  const sectionRef = useRef<HTMLElement>(null)
+  const { scrollYProgress } = useScroll({ target: sectionRef, offset: ['start end', 'end start'] })
+  const cinematicTilt = useTransform(scrollYProgress, [0, .24, .45], [12, 0, -3])
+  const cinematicScale = useTransform(scrollYProgress, [0, .25, .48], [.88, 1, 1.035])
+  const cinematicLift = useTransform(scrollYProgress, [0, .4, .75], [65, 0, -65])
+  const captionLift = useTransform(scrollYProgress, [0, .42, .72], [35, 0, -55])
   const [selected, setSelected] = useState<number | null>(null)
   const [point, setPoint] = useState({ x: 0, y: 0 })
   const [direction, setDirection] = useState(1)
@@ -99,7 +105,7 @@ export function PhotoGallery() {
   }
 
   return (
-    <section id="fotografias" aria-labelledby="fotografias-title" className="relative overflow-hidden border-y border-[#EAC77C]/20 bg-[#081b31] py-20 text-[#F6ECD3] md:py-28">
+    <section ref={sectionRef} id="fotografias" aria-labelledby="fotografias-title" className="relative overflow-hidden border-y border-[#EAC77C]/20 bg-[#081b31] py-20 text-[#F6ECD3] md:py-28">
       <div className="pointer-events-none absolute inset-0 opacity-[.08]" aria-hidden="true"
         style={{ backgroundImage: 'url(/textures/exo-folklore.png)', backgroundSize: '170px 190px' }} />
       <div className="relative mx-auto max-w-7xl px-5 md:px-8">
@@ -109,6 +115,49 @@ export function PhotoGallery() {
             title="Galería fotográfica"
             description="Una colección de fotografías del diorama y sus figuras tridimensionales. Explora diferentes encuadres, detalles y perspectivas antes de entrar a la galería de modelados 3D."
           />
+        </div>
+        {/* Cinematic editorial entrance inspired by the reference:
+            a single framed scene settles from an angled camera view
+            as the user scrolls. Touch navigation below stays unchanged. */}
+        <div className="relative mt-10 overflow-hidden border border-[#DDB96F]/30 bg-[linear-gradient(135deg,#071629,#0A3B4C_55%,#071629)] px-3 py-8 sm:px-7 sm:py-12 md:mt-14">
+          <motion.div
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-x-[8%] inset-y-0 opacity-[.12]"
+            style={reduced ? undefined : { y: captionLift, backgroundImage: 'url(/textures/exo-folklore.png)', backgroundSize: '180px 203px' }}
+          />
+          <div className="relative mx-auto max-w-5xl" style={{ perspective: '1450px' }}>
+            <motion.div
+              className="relative isolate mx-auto aspect-[16/10] w-full max-w-4xl overflow-hidden border border-[#F2CB84]/60 bg-[#0C3449] shadow-[0_28px_70px_rgba(0,0,0,.42)] sm:aspect-[16/8]"
+              style={reduced ? undefined : { rotateX: cinematicTilt, scale: cinematicScale, y: cinematicLift, transformOrigin: '50% 60%' }}
+              initial={reduced ? false : { opacity: 0 }}
+              whileInView={{ opacity: 1 }}
+              viewport={{ once: true, amount: .1 }}
+              transition={{ duration: .6 }}
+            >
+              <Image
+                src="/videos/diorama-clips/diorama-zip-02.jpg"
+                alt="Fotografía del diorama de EXO en la entrada cinematográfica de la galería"
+                fill
+                sizes="(min-width: 1024px) 896px, 95vw"
+                className="object-cover"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#06172D]/95 via-[#06172D]/15 to-[#06172D]/20" />
+              <div className="pointer-events-none absolute inset-[10px] border border-[#F6D8A0]/60 sm:inset-[18px]" />
+              <div className="absolute inset-x-4 bottom-5 text-center sm:bottom-8">
+                <p className="font-display text-[.58rem] uppercase tracking-[.32em] text-[#F2CB84] sm:text-xs">EXO · Archivo visual</p>
+                <p className="mt-2 font-display text-2xl font-semibold uppercase leading-none tracking-[.03em] text-[#F6ECD3] sm:text-5xl lg:text-6xl">
+                  Imágenes que cuentan historias
+                </p>
+              </div>
+            </motion.div>
+            <motion.div
+              className="pointer-events-none relative mx-auto mt-6 flex max-w-4xl items-center justify-between gap-3 border-t border-[#F2CB84]/35 pt-4 font-display text-[.58rem] uppercase tracking-[.15em] text-[#F2CB84]/85 sm:text-xs sm:tracking-[.23em]"
+              style={reduced ? undefined : { y: captionLift }}
+            >
+              <span>Un recorrido entre luces y sombras</span>
+              <span>Desliza y descubre</span>
+            </motion.div>
+          </div>
         </div>
         <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-y border-[#EAC77C]/25 py-4 md:mt-14">
           <p className="font-display text-[.7rem] uppercase tracking-[.19em] text-[#F1C77E]">
