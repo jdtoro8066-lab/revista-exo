@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Image from 'next/image'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { Sparkles, RefreshCw } from 'lucide-react'
@@ -92,9 +92,9 @@ export function FolkloreSpellFormation({ characters }: { characters: Illustratio
     : selection.sources
   const renderedFontSize = spellName.length <= 4 ? 178 : spellName.length <= 8 ? 135 : 100
 
-  const castName = (event: React.FormEvent<HTMLFormElement>) => {
+  const castName = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const name = Array.from(draftName.trim().replace(/\\s+/g, ' ')).slice(0, 16).join('').toLocaleUpperCase('es')
+    const name = Array.from(draftName.trim().replace(/\s+/g, ' ')).slice(0, 16).join('').toLocaleUpperCase('es')
     if (!name) return
     setSpellName(name)
     setPattern(0)
