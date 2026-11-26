@@ -6,6 +6,7 @@ on:
     paths:
       - 'public/revista-exo.pdf'
       - 'scripts/generate-magazine-pages.py'
+      - '.github/workflows/render-magazine.yml'
   workflow_dispatch:
 
 permissions:
