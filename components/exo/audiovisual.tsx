@@ -78,12 +78,12 @@ function BabaYagaFollower({ reducedMotion }: { reducedMotion: boolean }) {
   }
 
   return (
-    <div ref={areaRef} className="pointer-events-none absolute inset-0 z-[1] overflow-hidden">
+    <div ref={areaRef} className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
       <motion.div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-[48%] h-[270px] w-[185px] sm:h-[350px] sm:w-[245px] lg:h-[420px] lg:w-[295px]"
+        className="pointer-events-none absolute left-1/2 top-[46%] h-[340px] w-[235px] sm:h-[430px] sm:w-[300px] lg:h-[520px] lg:w-[360px]"
         style={{ x, y, translateX: '-50%', translateY: '-50%' }}
-        animate={{ opacity: reducedMotion ? 0.3 : visible ? 0.85 : 0.5 }}
+        animate={{ opacity: 1 }}
         transition={{ opacity: { duration: 0.6 } }}
       >
         <motion.div
@@ -91,7 +91,7 @@ function BabaYagaFollower({ reducedMotion }: { reducedMotion: boolean }) {
           animate={reducedMotion ? { scaleX: 1 } : { scaleX: facing, rotate: [0, 2, -1, 0], y: [0, -9, 0] }}
           transition={{ scaleX: { duration: 0.4, ease: 'easeInOut' }, rotate: { duration: 5, repeat: Infinity }, y: { duration: 4, repeat: Infinity } }}
         >
-          <Image src="/illustrations/babayagaa.png" alt="" fill sizes="(min-width: 1024px) 295px, 245px" className="object-contain drop-shadow-[0_0_24px_rgba(242,190,80,0.5)] [mask-image:radial-gradient(ellipse_65%_68%_at_50%_50%,black_35%,transparent_100%)]" />
+          <Image src="/illustrations/babayagaa.png" alt="" fill sizes="(min-width: 1024px) 360px, 300px" className="object-contain drop-shadow-[0_0_30px_rgba(242,190,80,0.8)]" />
         </motion.div>
         {!reducedMotion && Array.from({ length: 7 }, (_, index) => (
           <motion.span
