@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Float, Sky, Sparkles, Text } from '@react-three/drei'
 import * as THREE from 'three'
-import { ExoWorldModel } from './exo-world-model'
+import { ExoWorldModel, type WorldModelName } from './exo-world-model'
 import { ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Compass, Flame, Footprints, Heart, Map, RotateCcw, Sparkles as SparklesIcon, Swords, Zap } from 'lucide-react'
 
 type Vec = { x: number; z: number }
@@ -18,6 +18,11 @@ const hut: Vec = {x:-15,z:-11}
 const crystalLocations: Vec[] = [{x:20,z:-18},{x:-26,z:21},{x:27,z:24}]
 const enemyStart: Vec = {x:17,z:12}
 const horseStart: Vec = {x:-6,z:6}
+const avatarChoices: { model: WorldModelName; name: string }[] = [
+  {model:'ivan',name:'Iván'}, {model:'vasilisa',name:'Vasilisa'},
+  {model:'koschei',name:'Koschéi'}, {model:'babaYaga',name:'Baba Yagá'},
+  {model:'wolf',name:'Lobo Gris'}, {model:'bird',name:'Ave fantástica'},
+]
 const characterSpots = {
   babaYaga: {x:-30,z:-20},
   wolf: {x:-7,z:-24},
@@ -87,7 +92,7 @@ function Shadow({refPos,alive}:{refPos:React.MutableRefObject<Vec>;alive:boolean
     <pointLight position={[0,1.8,0]} intensity={6} color="#ef6eac" distance={6}/>
   </group>
 }
-function Avatar({refPos,heading,riding}:{refPos:React.MutableRefObject<Vec>;heading:React.MutableRefObject<number>;riding:React.MutableRefObject<boolean>}){
+function Avatar({refPos,heading,riding,model}:{refPos:React.MutableRefObject<Vec>;heading:React.MutableRefObject<number>;riding:React.MutableRefObject<boolean>;model:WorldModelName}){
   const group=useRef<THREE.Group>(null)
   useFrame(({clock})=>{
     const g=group.current
@@ -96,7 +101,7 @@ function Avatar({refPos,heading,riding}:{refPos:React.MutableRefObject<Vec>;head
     g.rotation.y=heading.current
   })
   return <group ref={group}>
-    <ExoWorldModel model="ivan" height={riding.current ? 3.25 : 3.5} rotation={Math.PI} />
+    <ExoWorldModel model={model} height={riding.current ? 3.25 : model==='wolf'?2.7:3.5} rotation={Math.PI} />
     <group visible={riding.current} position={[0,-.95,0]}>
       <mesh position={[0,.7,0]} castShadow><boxGeometry args={[1.7,.85,.8]}/><meshStandardMaterial color="#77c2cf"/></mesh>
       {[[-.55,.15,-.3],[-.55,.15,.3],[.55,.15,-.3],[.55,.15,.3]].map(([x,y,z],i)=><mesh key={i} position={[x,y,z]}><cylinderGeometry args={[.12,.17,.7,5]}/><meshStandardMaterial color="#548a9e"/></mesh>)}
@@ -120,8 +125,8 @@ function Marker({p,color,label,active=true}:{p:Vec;color:string;label:string;act
   </group>
 }
 function World({
-  input, onHUD, run, reduced,
-}: {input:React.MutableRefObject<Controls>;onHUD:(h:HUD)=>void;run:number;reduced:boolean}){
+  input, onHUD, run, reduced, avatarModel,
+}: {input:React.MutableRefObject<Controls>;onHUD:(h:HUD)=>void;run:number;reduced:boolean;avatarModel:WorldModelName}){
   const [, forceVisualUpdate] = useState(0)
   const refreshVisuals = () => forceVisualUpdate(v => v + 1)
   const player=useRef<Vec>({x:0,z:0})
@@ -301,7 +306,7 @@ function World({
     </group>
     <Horse pos={horse.current} hidden={riding.current}/>
     <Shadow refPos={shadow} alive={!defeated.current}/>
-    <Avatar refPos={player} heading={heading} riding={riding}/>
+    <Avatar refPos={player} heading={heading} riding={riding} model={avatarModel}/>
     <mesh ref={spellGlow} rotation={[-Math.PI/2,0,0]}>
       <ringGeometry args={[.9,1.1,48]}/><meshBasicMaterial color="#ffe4a1" transparent opacity={0} depthWrite={false} side={THREE.DoubleSide}/>
     </mesh>
@@ -329,6 +334,7 @@ export default function OpenWorld3D() {
   const [started,setStarted]=useState(false)
   const [hud,setHud]=useState<HUD>(initial)
   const [enabled,setEnabled]=useState(false)
+  const [avatarModel,setAvatarModel]=useState<WorldModelName>('ivan')
   const pointer=useRef<{id:number;x:number}|null>(null)
   const updateHUD=useCallback((next:HUD)=>setHud(h=>h.message===next.message&&h.x===next.x&&h.z===next.z&&h.crystals===next.crystals&&h.life===next.life&&h.riding===next.riding&&h.shadow===next.shadow&&h.victory===next.victory&&h.guide===next.guide?h:next),[])
   const restart=()=>{controls.current.pressed.clear();controls.current.yaw=0;setHud(initial());setRun(r=>r+1);setStarted(true)}
@@ -373,13 +379,24 @@ export default function OpenWorld3D() {
         <span className="text-[#96e3de]">{hud.riding?'A caballo':'A pie'}</span>
       </div>
     </div>
+    <div className="flex flex-wrap items-center gap-2 border-b border-[#f7cd81]/20 bg-[#0a233b] px-4 py-3 text-[#f7eed9]">
+      <span className="mr-1 font-display text-[11px] font-semibold uppercase tracking-widest text-[#f7cd81]">Tu avatar:</span>
+      {avatarChoices.map(choice=>(
+        <button type="button" key={choice.model} onClick={()=>setAvatarModel(choice.model)}
+          aria-pressed={avatarModel===choice.model}
+          className={'min-h-9 border px-2.5 py-1.5 font-display text-[10px] uppercase tracking-wider transition-colors ' +
+          (avatarModel===choice.model?'border-[#f7cd81] bg-[#f7cd81]/20 text-[#f7cd81]':'border-[#f7eed9]/30 text-[#f7eed9]/75 hover:bg-white/10')}>
+          {choice.name}
+        </button>
+      ))}
+    </div>
     <div className="relative">
       <div className="relative h-[370px] overflow-hidden bg-[#153747] sm:h-[540px] lg:h-[630px]"
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp} style={{touchAction:'none'}}>
         {started&&<Canvas camera={{position:[0,9,11],fov:65,near:.1,far:180}} shadows
           dpr={[1,1.5]} gl={{antialias:true,powerPreference:'default'}} fallback={<p className="p-8 text-center text-white">El navegador no ha podido abrir la escena 3D.</p>}>
-          <World run={run} input={controls} onHUD={updateHUD} reduced={reduced}/>
+          <World run={run} input={controls} onHUD={updateHUD} reduced={reduced} avatarModel={avatarModel}/>
         </Canvas>}
         {!started&&<div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[radial-gradient(ellipse_at_center,#205a60,#081e37_80%)] px-5 text-center text-[#f7eed9]">
           <Map className="size-12 text-[#f7cd81]"/>
