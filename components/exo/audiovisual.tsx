@@ -9,11 +9,55 @@ import { toggleFullscreen } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
 import { SectionHeading } from './ornaments'
 
+function VideoCover({ video, sizes, className }: { video: VideoProject; sizes: string; className?: string }) {
+  if (video.id === 'diorama' && video.source.kind === 'file') {
+    return (
+      <video
+        aria-hidden="true"
+        muted
+        playsInline
+        preload="auto"
+        className={className}
+        src={video.source.src + '#t=3'}
+        onLoadedMetadata={(event) => {
+          const element = event.currentTarget
+          element.currentTime = Math.min(3, Math.max(0, element.duration - 0.2))
+        }}
+      />
+    )
+  }
+  return <Image src={video.thumbnail} alt="" fill sizes={sizes} className={className} />
+}
+
+function MagicReveal({ id }: { id: string }) {
+  return (
+    <motion.div
+      key={'magic-' + id}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center overflow-hidden"
+      initial={{ opacity: 1 }}
+      animate={{ opacity: [1, 1, 0] }}
+      transition={{ duration: 1.45, times: [0, 0.56, 1] }}
+    >
+      <motion.div className="absolute inset-0 bg-[#092D49]" initial={{ opacity: 0.9 }} animate={{ opacity: 0 }} transition={{ duration: 1.35 }} />
+      <motion.div className="absolute size-[min(55vw,260px)] border-2 border-[#FBB728] shadow-[0_0_65px_#FBB72855,inset_0_0_60px_#03738C55]" initial={{ rotate: 0, scale: 0.15, opacity: 0 }} animate={{ rotate: 135, scale: [0.15, 1, 1.8], opacity: [0, 1, 0] }} transition={{ duration: 1.35, ease: 'easeOut' }} />
+      <motion.div className="absolute size-[min(38vw,175px)] border border-[#F6ECD3]" initial={{ rotate: 45, scale: 0.3 }} animate={{ rotate: -90, scale: 1.8, opacity: 0 }} transition={{ duration: 1.35 }} />
+      <motion.div className="absolute size-24 rotate-45 border-4 border-[#03738C] bg-[#FBB728]/25" initial={{ scale: 0, opacity: 0 }} animate={{ scale: [0, 1.3, 2], opacity: [0, 1, 0] }} transition={{ duration: 1.25 }} />
+      {Array.from({ length: 12 }, (_, i) => {
+        const angle = (i * Math.PI * 2) / 12
+        return (
+          <motion.span key={i} className="absolute size-2 rotate-45 bg-[#FBB728] shadow-[0_0_12px_#FBB728]" initial={{ x: 0, y: 0, opacity: 0, scale: 0 }} animate={{ x: Math.cos(angle) * 190, y: Math.sin(angle) * 150, opacity: [0, 1, 0], scale: [0, 1.5, 0] }} transition={{ duration: 1.3, delay: i * 0.025 }} />
+        )
+      })}
+    </motion.div>
+  )
+}
+
 function Player({ video, playing, onPlay }: { video: VideoProject; playing: boolean; onPlay: () => void }) {
   if (!playing) {
     return (
       <button type="button" onClick={onPlay} className="group absolute inset-0 block focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-exo-red">
-        <Image src={video.thumbnail} alt="" fill sizes="(min-width: 1024px) 66vw, 100vw" className="object-cover transition-transform duration-1000 group-hover:scale-[1.03]" />
+        <VideoCover video={video} sizes="(min-width: 1024px) 66vw, 100vw" className="absolute inset-0 size-full object-cover transition-transform duration-1000 group-hover:scale-[1.03]" />
         <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-exo-deep via-exo-deep/30 to-transparent" />
         <span className="absolute left-1/2 top-1/2 flex size-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center bg-exo-red text-exo-cream transition-transform duration-500 group-hover:scale-110 md:size-24">
           <span aria-hidden="true" className="absolute inset-0 rotate-45 border border-exo-cream/40 transition-transform duration-700 group-hover:rotate-[135deg]" />
@@ -113,6 +157,7 @@ export function Audiovisual({ items }: { items: VideoProject[] }) {
                   <Player video={active} playing={playing} onPlay={() => setPlaying(true)} />
                 </motion.div>
               </AnimatePresence>
+              {!reducedMotion && <MagicReveal id={active.id} />}
             </div>
             <div className="mt-6 flex items-start justify-between gap-6">
               <AnimatePresence mode="wait">
@@ -191,13 +236,7 @@ export function Audiovisual({ items }: { items: VideoProject[] }) {
                           isActive ? 'border-exo-red' : 'border-exo-cream/30 hover:border-exo-cream',
                         )}
                       >
-                        <Image
-                          src={video.thumbnail}
-                          alt=""
-                          fill
-                          sizes="158px"
-                          className="object-cover transition-transform duration-700 group-hover:scale-110"
-                        />
+                        <VideoCover video={video} sizes="158px" className="absolute inset-0 size-full object-cover transition-transform duration-700 group-hover:scale-110" />
                         <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-exo-deep via-exo-deep/20 to-transparent" />
                         <span className="absolute inset-x-2 bottom-2 line-clamp-2 font-display text-[0.65rem] font-semibold uppercase leading-tight tracking-[0.08em] text-exo-cream">{video.title}</span>
                         {isActive ? <span aria-hidden="true" className="absolute right-2 top-2 size-2 rotate-45 bg-exo-red" /> : null}
