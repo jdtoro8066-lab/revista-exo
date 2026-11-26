@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent, type TouchEvent } from 'react'
 import Image from 'next/image'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { Camera, ChevronLeft, ChevronRight, Expand, Layers3, X } from 'lucide-react'
@@ -24,12 +24,53 @@ export function PhotoGallery() {
   const [point, setPoint] = useState({ x: 0, y: 0 })
   const [direction, setDirection] = useState(1)
   const [galleryMode, setGalleryMode] = useState<'showcase' | 'grid'>('showcase')
-  const [dragStart, setDragStart] = useState<number | null>(null)
+  const [showcaseIndex, setShowcaseIndex] = useState(0)
+  const [showcaseDrag, setShowcaseDrag] = useState(0)
+  const [viewerDrag, setViewerDrag] = useState(0)
+  const gestureStart = useRef<{ x: number; y: number } | null>(null)
+  const suppressTap = useRef(false)
   const current = selected === null ? null : photos[selected]
+  const moveShowcase = (step: number) => {
+    setShowcaseIndex(prev => (prev + step + photos.length) % photos.length)
+    setShowcaseDrag(0)
+  }
+  const startGesture = (event: TouchEvent<HTMLElement>) => {
+    const touch = event.touches[0]
+    if (touch) gestureStart.current = { x: touch.clientX, y: touch.clientY }
+  }
+  const updateGesture = (event: TouchEvent<HTMLElement>, inViewer: boolean) => {
+    const start = gestureStart.current
+    const touch = event.touches[0]
+    if (!start || !touch) return
+    const dx = touch.clientX - start.x
+    const dy = touch.clientY - start.y
+    if (Math.abs(dx) < Math.abs(dy)) return
+    if (inViewer) {
+      setViewerDrag(Math.max(-115, Math.min(115, dx)))
+      if (!reduced) setPoint({ x: Math.max(-1, Math.min(1, dx / 120)), y: Math.max(-1, Math.min(1, dy / 120)) })
+    } else setShowcaseDrag(Math.max(-110, Math.min(110, dx)))
+  }
+  const endGesture = (event: TouchEvent<HTMLElement>, inViewer: boolean) => {
+    const start = gestureStart.current
+    gestureStart.current = null
+    if (!start) return
+    const touch = event.changedTouches[0]
+    if (!touch) return
+    const dx = touch.clientX - start.x
+    const dy = touch.clientY - start.y
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.1) {
+      if (inViewer) navigate(dx < 0 ? 1 : -1)
+      else moveShowcase(dx < 0 ? 1 : -1)
+      suppressTap.current = true
+    }
+    if (inViewer) setViewerDrag(0)
+    else setShowcaseDrag(0)
+  }
   const navigate = (step: number) => {
     setDirection(step)
     setSelected(prev => prev === null ? null : (prev + step + photos.length) % photos.length)
     setPoint({ x: 0, y: 0 })
+    setViewerDrag(0)
   }
   useEffect(() => {
     if (selected === null) return
@@ -89,23 +130,30 @@ export function PhotoGallery() {
               style={{ backgroundImage: 'url(/textures/exo-folklore.png)', backgroundSize: '180px 202px' }} />
             <p className="relative z-10 text-center font-display text-[.66rem] uppercase tracking-[.3em] text-[#F2CB84]">El archivo cobra vida</p>
             <div className="relative mx-auto mt-6 flex h-[300px] max-w-5xl items-center justify-center sm:h-[410px] lg:h-[490px]"
-              style={{ perspective: '1100px' }}>
-              {[2, 0, 1].map((slot) => {
-                const id = slot === 0 ? 0 : slot === 1 ? 1 : 2
-                const angle = slot === 0 ? -20 : slot === 1 ? 20 : 0
-                const x = slot === 0 ? '-50%' : slot === 1 ? '50%' : '0%'
+              onTouchStart={startGesture}
+              onTouchMove={event => updateGesture(event, false)}
+              onTouchEnd={event => endGesture(event, false)}
+              onTouchCancel={() => { gestureStart.current = null; setShowcaseDrag(0) }}
+              style={{ perspective: '1100px', touchAction: 'pan-y' }}>
+              {[-1, 1, 0].map((slot) => {
+                const id = (showcaseIndex + slot + photos.length) % photos.length
+                const angle = slot === -1 ? -22 : slot === 1 ? 22 : 0
+                const x = slot === -1 ? '-53%' : slot === 1 ? '53%' : '0%'
                 return (
                   <motion.button
                     key={slot}
                     type="button"
-                    onClick={() => { setDirection(1); setSelected(id) }}
+                    onClick={() => {
+                      if (suppressTap.current) { suppressTap.current = false; return }
+                      if (slot !== 0) { moveShowcase(slot); return }
+                      setDirection(1); setSelected(id)
+                    }}
                     className="group absolute h-[84%] w-[min(52%,285px)] overflow-hidden border-[3px] border-[#F2CB84]/75 bg-[#102f45] shadow-[0_28px_50px_rgba(0,0,0,.55)] focus-visible:outline-4 focus-visible:outline-[#F2CB84] sm:w-[min(42%,350px)]"
-                    style={{ transformStyle: 'preserve-3d', zIndex: slot === 2 ? 3 : 1 }}
+                    style={{ transformStyle: 'preserve-3d', zIndex: slot === 0 ? 3 : 1, touchAction: 'pan-y' }}
                     initial={reduced ? false : { opacity: 0, y: 90, rotateY: angle * 2, scale: .8 }}
-                    whileInView={{ opacity: 1, y: 0, rotateY: angle, x, scale: slot === 2 ? 1 : .88 }}
-                    whileHover={reduced ? undefined : { y: -15, rotateY: angle * .35, scale: slot === 2 ? 1.03 : .93 }}
-                    viewport={{ once: true, amount: .4 }}
-                    transition={{ duration: reduced ? 0 : .9, delay: reduced ? 0 : slot * .18, type: 'spring', stiffness: 95, damping: 19 }}>
+                    animate={{ opacity: 1, y: 0, rotateY: angle, x: `calc(${x} + ${showcaseDrag * (slot === 0 ? 1 : .55)}px)`, scale: slot === 0 ? 1 : .88 }}
+                    whileHover={reduced ? undefined : { y: -12, rotateY: angle * .35, scale: slot === 0 ? 1.03 : .93 }}
+                    transition={{ duration: reduced ? 0 : .38, type: 'spring', stiffness: 170, damping: 24 }}>
                     <Image src={photos[id].src} alt={photos[id].title} fill sizes="(min-width: 768px) 33vw, 65vw"
                       className="object-cover transition-transform duration-700 group-hover:scale-105" />
                     <span aria-hidden="true" className="pointer-events-none absolute inset-[9px] border border-[#FADEAA]/65" />
@@ -116,8 +164,18 @@ export function PhotoGallery() {
                 )
               })}
             </div>
-            <p className="relative mt-3 text-center text-xs text-[#F6ECD3]/70">Selecciona una fotografía para explorar la exposición en movimiento.</p>
-            <button type="button" onClick={() => { setDirection(1); setSelected(0) }}
+            <div className="relative mt-3 flex items-center justify-center gap-5">
+              <button type="button" onClick={() => moveShowcase(-1)} aria-label="Fotografía anterior en la exposición"
+                className="flex size-11 items-center justify-center border border-[#F2CB84]/65 text-[#F2CB84] hover:bg-[#F2CB84]/15">
+                <ChevronLeft className="size-5" />
+              </button>
+              <p className="text-center text-xs text-[#F6ECD3]/85">Desliza las fotos · {showcaseIndex + 1} / {photos.length}</p>
+              <button type="button" onClick={() => moveShowcase(1)} aria-label="Siguiente fotografía en la exposición"
+                className="flex size-11 items-center justify-center border border-[#F2CB84]/65 text-[#F2CB84] hover:bg-[#F2CB84]/15">
+                <ChevronRight className="size-5" />
+              </button>
+            </div>
+            <button type="button" onClick={() => { setDirection(1); setSelected(showcaseIndex) }}
               className="relative mx-auto mt-5 flex min-h-11 items-center gap-2 border border-[#F2CB84] px-6 py-3 font-display text-xs uppercase tracking-[.15em] text-[#F2CB84] hover:bg-[#F2CB84] hover:text-[#071B32]">
               <Expand className="size-4" aria-hidden="true" /> Entrar a la exposición
             </button>
@@ -174,12 +232,10 @@ export function PhotoGallery() {
               <div
                 className="relative min-h-0 w-full flex-1 touch-pan-y overflow-hidden border border-[#F1CB84]/45 bg-[#0B2C44]"
                 onPointerMove={onMove}
-                onPointerDown={event => setDragStart(event.clientX)}
-                onPointerUp={event => {
-                  if (dragStart !== null && Math.abs(event.clientX - dragStart) > 65) navigate(event.clientX < dragStart ? 1 : -1)
-                  setDragStart(null)
-                }}
-                onPointerCancel={() => setDragStart(null)}
+                onTouchStart={startGesture}
+                onTouchMove={event => updateGesture(event, true)}
+                onTouchEnd={event => endGesture(event, true)}
+                onTouchCancel={() => { gestureStart.current = null; setViewerDrag(0) }}
                 onPointerLeave={() => setPoint({ x: 0, y: 0 })}
                 style={{ touchAction: 'pan-y', perspective: '1400px' }}
               >
@@ -188,7 +244,7 @@ export function PhotoGallery() {
                     key={current.src}
                     custom={direction}
                     initial={reduced ? false : { opacity: 0, rotateY: direction * 40, x: direction * 180, scale: .84, filter: 'blur(12px)' }}
-                    animate={{ opacity: 1, rotateY: 0, x: 0, scale: 1, filter: 'blur(0px)' }}
+                    animate={{ opacity: 1, rotateY: viewerDrag / 18, x: viewerDrag, scale: 1 - Math.abs(viewerDrag) / 1800, filter: 'blur(0px)' }}
                     exit={reduced ? undefined : { opacity: 0, rotateY: -direction * 35, x: -direction * 180, scale: .88, filter: 'blur(10px)' }}
                     transition={{ duration: reduced ? 0 : .78, ease: [.22, 1, .36, 1] }}
                     className="absolute inset-0"
@@ -214,7 +270,7 @@ export function PhotoGallery() {
                 <div aria-hidden="true" className="pointer-events-none absolute inset-[11px] border border-[#F0CB81]/40" />
                 <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center">
                   <span className="bg-[#071b31]/80 px-3 py-2 text-center font-display text-[.65rem] uppercase tracking-wider text-[#F6ECD3]/85">
-                    Desliza para cambiar · Mueve para descubrir profundidad
+                    Desliza a los lados para cambiar · Arrastra para explorar
                   </span>
                 </div>
               </div>
