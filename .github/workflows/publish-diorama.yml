@@ -1,0 +1,61 @@
+name: Publish Diorama videos from ZIP
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'public/videos/diorama.zip'
+      - 'scripts/prepare-diorama-videos.py'
+      - '.github/workflows/publish-diorama.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: exo-diorama-video-zip
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout magazine
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check FFmpeg video conversion
+        run: |
+          ffmpeg -version | head -1
+          ffprobe -version | head -1
+      - name: Extract and optimize Diorama clips
+        run: python scripts/prepare-diorama-videos.py
+      - name: Validate generated clips
+        run: |
+          test -s public/videos/diorama-clips/manifest.json
+          python - <<'PY'
+          import json, pathlib
+          manifest=json.loads(pathlib.Path("public/videos/diorama-clips/manifest.json").read_text())
+          assert manifest["videos"], "No processed videos"
+          for item in manifest["videos"]:
+              assert pathlib.Path("public" + item["source"]["src"]).is_file()
+              assert pathlib.Path("public" + item["thumbnail"]).is_file()
+          print("Validated", len(manifest["videos"]), "Diorama clips.")
+          PY
+      - name: Save video files and register them in EXO
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- public/videos/diorama-clips lib/content.ts
+          if ! git diff --cached --quiet; then
+            git commit -m "feat: publish Diorama ZIP clips in Audiovisual"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          else
+            echo "Diorama clips already present."
+          fi
