@@ -38,68 +38,90 @@ function MagicReveal({ id }: { id: string }) {
   )
 }
 
-function BabaYagaFollower({ reducedMotion }: { reducedMotion: boolean }) {
-  const xTarget = useMotionValue(0)
-  const yTarget = useMotionValue(0)
-  const x = useSpring(xTarget, { stiffness: 65, damping: 23, mass: 0.9 })
-  const y = useSpring(yTarget, { stiffness: 65, damping: 23, mass: 0.9 })
+function BabaYagaFollower({ reducedMotion, onSpell }: { reducedMotion: boolean; onSpell: () => void }) {
+  const xTarget = useMotionValue(-180)
+  const yTarget = useMotionValue(20)
+  const x = useSpring(xTarget, { stiffness: 23, damping: 19, mass: 1.6 })
+  const y = useSpring(yTarget, { stiffness: 23, damping: 19, mass: 1.6 })
   const [facing, setFacing] = useState(1)
-  const lastX = useRef<number | null>(null)
-  const [visible, setVisible] = useState(false)
+  const [casting, setCasting] = useState(false)
+  const [wandering, setWandering] = useState(true)
   const areaRef = useRef<HTMLDivElement>(null)
+  const cursorRef = useRef<{ x: number; y: number; time: number } | null>(null)
+  const lastX = useRef(-180)
+  const onSpellRef = useRef(onSpell)
+  onSpellRef.current = onSpell
 
   useEffect(() => {
     if (reducedMotion) return
-    const onMove = (event: PointerEvent) => {
+    let tick = 0
+    const moveTo = (nextX: number, nextY: number) => {
       const section = areaRef.current?.closest('section')
-      if (!section || event.pointerType === 'touch') return
-      const rect = section.getBoundingClientRect()
-      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
-        setVisible(false)
-        lastX.current = null
-        return
+      const width = section?.clientWidth ?? 800
+      const limit = Math.max(65, width / 2 - (width < 640 ? 125 : 195))
+      const nx = Math.max(-limit, Math.min(limit, nextX))
+      if (Math.abs(nx - lastX.current) > 18) setFacing(nx > lastX.current ? 1 : -1)
+      lastX.current = nx
+      xTarget.set(nx)
+      yTarget.set(Math.max(-95, Math.min(125, nextY)))
+    }
+    const roam = () => {
+      tick += 1
+      const section = areaRef.current?.closest('section')
+      if (!section) return
+      const width = section.clientWidth
+      const follow = cursorRef.current && Date.now() - cursorRef.current.time < 5000 && tick % 4 === 1
+      if (follow && cursorRef.current) {
+        setWandering(false)
+        // Keep a generous distance from the pointer instead of covering it.
+        const offset = cursorRef.current.x > 0 ? -190 : 190
+        moveTo(cursorRef.current.x + offset, cursorRef.current.y + 65)
+      } else {
+        setWandering(true)
+        const radius = Math.min(width * 0.25, 240)
+        moveTo(Math.sin(tick * 1.12) * radius, Math.cos(tick * 0.83) * 70)
       }
-      moveWithin(event.clientX, event.clientY, rect)
+      if (tick % 3 === 0) {
+        setCasting(true)
+        onSpellRef.current()
+        window.setTimeout(() => setCasting(false), 1700)
+      }
+    }
+    const onMove = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return
+      const rect = areaRef.current?.closest('section')?.getBoundingClientRect()
+      if (!rect || event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) return
+      cursorRef.current = { x: event.clientX - rect.left - rect.width / 2, y: event.clientY - rect.top - rect.height * 0.46, time: Date.now() }
     }
     window.addEventListener('pointermove', onMove, { passive: true })
-    return () => window.removeEventListener('pointermove', onMove)
-  }, [reducedMotion])
-
-  const moveWithin = (clientX: number, clientY: number, bounds: DOMRect) => {
-    const relativeX = clientX - bounds.left
-    const relativeY = clientY - bounds.top
-    xTarget.set(Math.max(-bounds.width * 0.38, Math.min(bounds.width * 0.38, relativeX - bounds.width / 2)))
-    yTarget.set(Math.max(-95, Math.min(110, relativeY - bounds.height * 0.52)))
-    if (lastX.current !== null && Math.abs(clientX - lastX.current) > 3) {
-      setFacing(clientX > lastX.current ? 1 : -1)
-    }
-    lastX.current = clientX
-    setVisible(true)
-  }
+    const interval = window.setInterval(roam, 2700)
+    roam()
+    return () => { window.removeEventListener('pointermove', onMove); window.clearInterval(interval) }
+  }, [reducedMotion, xTarget, yTarget])
 
   return (
     <div ref={areaRef} className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
       <motion.div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-[46%] h-[340px] w-[235px] sm:h-[430px] sm:w-[300px] lg:h-[520px] lg:w-[360px]"
+        className="pointer-events-none absolute left-1/2 top-[46%] h-[260px] w-[180px] sm:h-[350px] sm:w-[245px] lg:h-[440px] lg:w-[305px]"
         style={{ x, y, translateX: '-50%', translateY: '-50%' }}
-        animate={{ opacity: 1 }}
-        transition={{ opacity: { duration: 0.6 } }}
       >
         <motion.div
           className="relative size-full"
-          animate={reducedMotion ? { scaleX: 1 } : { scaleX: facing, rotate: [0, 2, -1, 0], y: [0, -9, 0] }}
-          transition={{ scaleX: { duration: 0.4, ease: 'easeInOut' }, rotate: { duration: 5, repeat: Infinity }, y: { duration: 4, repeat: Infinity } }}
+          animate={reducedMotion ? { scaleX: 1 } : { scaleX: facing, rotate: casting ? -9 : [0, 2, -2, 0], y: [0, -12, 0] }}
+          transition={{ scaleX: { duration: 0.6 }, rotate: { duration: casting ? 0.4 : 5, repeat: casting ? 0 : Infinity }, y: { duration: 3.8, repeat: Infinity } }}
         >
-          <Image src="/illustrations/babayagaa.png" alt="" fill sizes="(min-width: 1024px) 360px, 300px" className="object-contain drop-shadow-[0_0_30px_rgba(242,190,80,0.8)]" />
+          <Image src="/illustrations/babayagaa.png" alt="" fill sizes="(min-width: 1024px) 305px, 245px" className="object-contain drop-shadow-[0_0_25px_rgba(242,190,80,0.75)]" />
         </motion.div>
-        {!reducedMotion && Array.from({ length: 7 }, (_, index) => (
-          <motion.span
-            key={index}
-            className="absolute left-1/2 top-1/2 size-1.5 rotate-45 bg-[#FBB728] shadow-[0_0_14px_#FBB728]"
-            animate={{ x: [0, (index - 3) * 22], y: [0, -60 - index * 12], opacity: [0, 1, 0], scale: [0.2, 1, 0] }}
-            transition={{ duration: 2.5, repeat: Infinity, delay: index * 0.35 }}
-          />
+        {!reducedMotion && (
+          <motion.div className="absolute left-1/2 top-1/3 size-24 -translate-x-1/2 rounded-full border-2 border-[#FBB728] shadow-[0_0_38px_#FBB728]"
+            animate={casting ? { opacity: [0, 1, 0], scale: [0.1, 2.6, 4], rotate: 180 } : { opacity: 0, scale: 0 }}
+            transition={{ duration: 1.7 }} />
+        )}
+        {!reducedMotion && Array.from({ length: 9 }, (_, index) => (
+          <motion.span key={index} className="absolute left-1/2 top-1/3 size-1.5 rotate-45 bg-[#FBB728] shadow-[0_0_14px_#FBB728]"
+            animate={{ x: [0, (index - 4) * (casting ? 37 : 13)], y: [0, -65 - index * 9], opacity: [0, 1, 0], scale: [0.2, casting ? 2 : 1, 0] }}
+            transition={{ duration: casting ? 1.3 : 2.8, repeat: Infinity, delay: index * 0.19 }} />
         ))}
       </motion.div>
     </div>
@@ -154,6 +176,7 @@ export function Audiovisual({ items }: { items: VideoProject[] }) {
   const [activeId, setActiveId] = useState(items[0]?.id)
   const [playing, setPlaying] = useState(false)
   const [magicSelection, setMagicSelection] = useState(0)
+  const [spellCount, setSpellCount] = useState(0)
   const reducedMotion = useReducedMotion() ?? false
   const frameRef = useRef<HTMLDivElement>(null)
   const swipeStart = useRef<number | null>(null)
@@ -189,7 +212,16 @@ export function Audiovisual({ items }: { items: VideoProject[] }) {
         }
       `}</style>
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-exo-deep to-transparent" />
-      <BabaYagaFollower reducedMotion={reducedMotion} />
+      <motion.div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1]"
+        animate={{ backgroundColor: spellCount % 2 ? 'rgba(104,25,62,0.48)' : 'rgba(6,86,96,0.35)' }}
+        transition={{ duration: reducedMotion ? 0 : 2.4 }} />
+      <AnimatePresence>
+        {spellCount > 0 && !reducedMotion && (
+          <motion.div key={spellCount} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[3] bg-[radial-gradient(circle_at_50%_48%,rgba(251,183,40,0.3),transparent_62%)]"
+            initial={{ opacity: 0 }} animate={{ opacity: [0, 0.9, 0] }} exit={{ opacity: 0 }} transition={{ duration: 2.3 }} />
+        )}
+      </AnimatePresence>
+      <BabaYagaFollower reducedMotion={reducedMotion} onSpell={() => setSpellCount(value => value + 1)} />
       <div className="relative z-[2] mx-auto max-w-7xl px-5 md:px-8">
         <div id="audiovisual-title">
           <SectionHeading
