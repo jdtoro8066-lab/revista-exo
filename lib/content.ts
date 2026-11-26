@@ -168,33 +168,6 @@ export const videos: VideoProject[] = [
     thumbnail: '/videos/figuras-3d.jpg',
     source: { kind: 'youtube', id: 'bP890Wiw7zM' },
   },
-  {
-    id: 'proceso-portada',
-    title: 'Proceso: el jinete de la portada',
-    category: 'Proceso creativo',
-    description: 'Del boceto a lápiz a la pintura final de la portada N.º 01, capa por capa.',
-    duration: '0:05',
-    thumbnail: '/exo/portada-01-rusia.png',
-    source: { kind: 'file', src: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4' },
-  },
-  {
-    id: 'motion-ornamento',
-    title: 'Ornamento en movimiento',
-    category: 'Motion graphics',
-    description: 'Estudio animado de los patrones geométricos eslavos que estructuran la identidad de EXO.',
-    duration: '0:05',
-    thumbnail: '/exo/contraportada-01.jpg',
-    source: { kind: 'file', src: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.webm' },
-  },
-  {
-    id: 'corto-pajaro',
-    title: 'El vuelo del Pájaro de Fuego',
-    category: 'Cortometraje',
-    description: 'Pieza animada inspirada en el relato tradicional y en la ilustración de Bilibin.',
-    duration: '0:05',
-    thumbnail: '/illustrations/pajaro-de-fuego.png',
-    source: { kind: 'file', src: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4' },
-  },
 ]
 
 export const models: ModelProject[] = [
