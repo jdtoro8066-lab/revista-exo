@@ -206,7 +206,7 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
           <SectionHeading
             eyebrow={issue.number + ' — ' + issue.country}
             title="La revista"
-            description="Explora las 52 páginas de EXO. Desliza para pasar de página, abre el índice o acércate a las ilustraciones."
+            description="Abre EXO como una revista: dos páginas enfrentadas, giros suaves y ampliación de alta definición para leer cada detalle."
           />
         </div>
 
@@ -239,26 +239,26 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
                 onPointerCancel={() => { dragRef.current = null }}
                 className={cn('relative shrink-0 touch-pan-y select-none overflow-hidden bg-[#f7edcf] shadow-[0_18px_42px_rgba(0,0,0,0.4)] outline-offset-4 focus-visible:outline-2 focus-visible:outline-exo-red', !zoom && 'cursor-grab active:cursor-grabbing')}
                 style={{
-                  width: zoom ? (desktop ? '155%' : '165%') : '100%',
-                  maxWidth: zoom ? 'none' : desktop ? '1080px' : '600px',
-                  aspectRatio: desktop ? 2 * PAGE_RATIO : PAGE_RATIO,
+                  width: zoom ? (desktop ? '155%' : spread ? '210%' : '175%') : '100%',
+                  maxWidth: zoom ? 'none' : spread ? '1080px' : '600px',
+                  aspectRatio: spread ? 2 * PAGE_RATIO : PAGE_RATIO,
                   touchAction: zoom ? 'auto' : 'pan-y pinch-zoom',
                 }}
               >
                 {assetsAvailable ? (
                   <AnimatePresence initial={false} mode="popLayout">
                     <motion.div
-                      key={(desktop ? 'spread-' : 'single-') + page}
+                      key={(spread ? 'spread-' : 'single-') + page}
                       className="absolute inset-0 grid"
-                      style={{ gridTemplateColumns: desktop ? 'repeat(2, minmax(0,1fr))' : 'minmax(0,1fr)', transformPerspective: 900 }}
-                      initial={reduced ? false : { opacity: 0.4, x: 15, rotateY: -3 }}
+                      style={{ gridTemplateColumns: spread ? 'repeat(2, minmax(0,1fr))' : 'minmax(0,1fr)', transformPerspective: 1100, transformOrigin: turnDirection > 0 ? 'right center' : 'left center' }}
+                      initial={reduced ? false : { opacity: 0.7, x: turnDirection * 22, rotateY: turnDirection * -11 }}
                       animate={{ opacity: 1, x: 0, rotateY: 0 }}
-                      exit={reduced ? undefined : { opacity: 0, x: -15, rotateY: 3 }}
+                      exit={reduced ? undefined : { opacity: 0.65, x: turnDirection * -18, rotateY: turnDirection * 9 }}
                       transition={{ duration, ease: [0.22, 1, 0.36, 1] }}
                     >
-                      {desktop && page === 1 && <div aria-hidden="true" className="bg-[#102c3d]" />}
-                      {displayedPages.map((number) => <Sheet key={number} number={number} current />)}
-                      {desktop && page === PAGE_COUNT && <div aria-hidden="true" className="bg-[#102c3d]" />}
+                      {spread && page === 1 && <div aria-hidden="true" className="bg-[#102c3d] shadow-[inset_-15px_0_28px_rgba(0,0,0,0.25)]" />}
+                      {displayedPages.map((number) => <Sheet key={number} number={number} detailed={zoom} />)}
+                      {spread && page === PAGE_COUNT && <div aria-hidden="true" className="bg-[#102c3d] shadow-[inset_15px_0_28px_rgba(0,0,0,0.25)]" />}
                     </motion.div>
                   </AnimatePresence>
                 ) : (
@@ -266,8 +266,8 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
                     Preparando la nueva edición…
                   </div>
                 )}
-                {desktop && page > 1 && page < PAGE_COUNT && (
-                  <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 z-10 w-2 -translate-x-1/2 bg-gradient-to-r from-black/20 via-[#fcf3d8]/30 to-black/20" />
+                {spread && page > 1 && page < PAGE_COUNT && (
+                  <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 z-10 w-3 -translate-x-1/2 bg-gradient-to-r from-black/25 via-[#fcf3d8]/40 to-black/25 shadow-[0_0_18px_rgba(0,0,0,0.24)]" />
                 )}
                 {!zoom && (
                   <>
@@ -321,6 +321,14 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
                 className="inline-flex min-h-10 items-center gap-2 border border-exo-cream/25 px-3 font-display text-[0.65rem] uppercase tracking-wider transition-colors hover:bg-exo-cream/10">
                 <Grid3X3 className="size-4" /> Miniaturas
               </button>
+              {!desktop && (
+                <button type="button" onClick={() => { setMobileDoublePage((value) => !value); setZoom(false) }}
+                  aria-pressed={mobileDoublePage}
+                  aria-label={mobileDoublePage ? 'Mostrar una página' : 'Mostrar dos páginas enfrentadas'}
+                  className="inline-flex min-h-10 items-center gap-2 border border-exo-cream/25 px-3 font-display text-[0.65rem] uppercase tracking-wider transition-colors hover:bg-exo-cream/10">
+                  <BookOpen className="size-4" /> {mobileDoublePage ? 'Una página' : 'Doble página'}
+                </button>
+              )}
               <button type="button" onClick={() => setZoom((v) => !v)}
                 aria-label={zoom ? 'Reducir página' : 'Ampliar página'}
                 className="inline-flex min-h-10 items-center gap-2 border border-exo-cream/25 px-3 font-display text-[0.65rem] uppercase tracking-wider transition-colors hover:bg-exo-cream/10">
@@ -379,8 +387,8 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
 
           <p className="mx-auto mt-4 max-w-2xl text-center text-xs leading-relaxed text-exo-cream/65">
             {desktop
-              ? 'En computador, usa las flechas del teclado, el índice o la barra de progreso. Amplía para leer los detalles.'
-              : 'En móvil, desliza horizontalmente para pasar páginas. Amplía, consulta el índice o abre el PDF completo.'}
+              ? 'Vista de revista abierta: pasa pliegos con las flechas o arrastrando. Al ampliar se cargará automáticamente la versión HD del pliego.'
+              : 'En móvil, desliza para pasar páginas. Activa «Doble página» para ver la revista abierta y «Ampliar» para leer con mayor nitidez.'}
           </p>
         </div>
       </div>
