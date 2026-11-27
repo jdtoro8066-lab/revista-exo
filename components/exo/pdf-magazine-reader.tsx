@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react'
 import { BookOpen, ChevronLeft, ChevronRight, Download, Grid3X3, Maximize2, Minimize2, ZoomIn, ZoomOut } from 'lucide-react'
 import type { MagazineIssue } from '@/lib/content'
 import { useMediaQuery } from '@/lib/hooks'
@@ -68,6 +68,66 @@ function Sheet({ number, detailed = false }: { number: number; detailed?: boolea
   )
 }
 
+function MagazinePreview({ onOpen, reduced }: { onOpen: () => void; reduced: boolean }) {
+  const stageRef = useRef<HTMLDivElement>(null)
+  const visible = useInView(stageRef, { once: true, amount: 0.4 })
+  const [paused, setPaused] = useState(false)
+  const play = visible && !paused && !reduced
+  const face = 'absolute inset-0 size-full bg-[#f7edcf] object-fill [backface-visibility:hidden]'
+  const turn = (times: number[]) => ({ duration: 4.8, times, ease: 'easeInOut' as const })
+
+  return (
+    <div ref={stageRef} className="relative mt-8 overflow-hidden border border-exo-cream/20 bg-exo-deep px-4 pb-7 pt-10 text-center sm:mt-12 sm:pt-14">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,#25485d,transparent_68%)]" />
+      <div className="relative mx-auto flex aspect-[2/1.5] w-full max-w-[760px] items-center justify-center [perspective:1000px]">
+        <motion.div
+          aria-hidden="true"
+          className="relative aspect-[126/81] w-[90%] [transform-style:preserve-3d]"
+          initial={false}
+          animate={play
+            ? { x: ['-25%', '0%', '2%', '0%'], rotateX: [12, 20, 10, 13], rotateY: [-14, -10, 8, 0], rotateZ: [-6, -7, -3, 0], scale: [1, 0.96, 1.07, 1] }
+            : { x: '-25%', rotateX: 12, rotateY: -14, rotateZ: -6, scale: 1 }}
+          transition={play ? turn([0, 0.42, 0.72, 1]) : { duration: 0 }}
+        >
+          <div className="absolute inset-y-0 right-0 w-1/2 bg-[#f7edcf] shadow-[5px_5px_0_#bcb197,10px_20px_38px_rgba(0,0,0,0.55)]">
+            {visible && !reduced && <img src={PAGE_URL(5)} alt="" draggable={false} className="block size-full object-fill" />}
+          </div>
+          {visible && !reduced && (
+            <motion.div
+              className="absolute inset-y-0 right-0 w-1/2 origin-left [transform-style:preserve-3d]"
+              initial={false}
+              animate={play ? { rotateY: [0, 0, -179, -179], z: 1 } : { rotateY: 0, z: 1 }}
+              transition={play ? turn([0, 0.53, 0.82, 1]) : { duration: 0 }}
+            >
+              <img src={PAGE_URL(3)} alt="" draggable={false} className={face} />
+              <img src={PAGE_URL(4)} alt="" draggable={false} className={face + ' [transform:rotateY(180deg)]'} />
+            </motion.div>
+          )}
+          <motion.div
+            className="absolute inset-y-0 right-0 w-1/2 origin-left [transform-style:preserve-3d]"
+            initial={false}
+            animate={play ? { rotateY: [0, 0, -180, -180], z: 2 } : { rotateY: 0, z: 2 }}
+            transition={play ? turn([0, 0.12, 0.46, 1]) : { duration: 0 }}
+          >
+            <img src={PAGE_URL(1)} alt="" draggable={false} className={face} />
+            {visible && !reduced && <img src={PAGE_URL(2)} alt="" draggable={false} className={face + ' [transform:rotateY(180deg)]'} />}
+          </motion.div>
+        </motion.div>
+      </div>
+      <div className="relative flex flex-wrap items-center justify-center gap-3">
+        <button type="button" onClick={onOpen} className="inline-flex min-h-11 items-center gap-2 bg-exo-cream px-5 font-display text-sm text-exo-deep focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-exo-cream">
+          <BookOpen aria-hidden="true" className="size-4" /> Abrir revista
+        </button>
+        {!reduced && (
+          <button type="button" onClick={() => setPaused((value) => !value)} className="min-h-11 border border-exo-cream/30 px-4 text-sm text-exo-cream focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-exo-cream">
+            {paused ? 'Ver animación' : 'Ver portada fija'}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
 /**
  * An image-based book avoids downloading and rasterizing a multi-megabyte PDF
  * on every visit. It fetches only the displayed pages and their neighbours.
@@ -75,6 +135,8 @@ function Sheet({ number, detailed = false }: { number: number; detailed?: boolea
  */
 export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
   const desktop = useMediaQuery('(min-width: 768px)')
+  const [reading, setReading] = useState(false)
+  const readerRef = useRef<HTMLDivElement>(null)
   const [mobileDoublePage, setMobileDoublePage] = useState(false)
   // An open book by default on desktop, with an optional two-page view on phones.
   const spread = desktop || mobileDoublePage
@@ -164,6 +226,10 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
     return () => document.removeEventListener('fullscreenchange', onChange)
   }, [])
 
+  useEffect(() => {
+    if (reading) readerRef.current?.focus({ preventScroll: true })
+  }, [reading])
+
   if (assetsAvailable === false) return <MagazineReader issue={issue} />
 
   const pageLabel = spread && displayedPages.length === 2
@@ -210,6 +276,7 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
           />
         </div>
 
+        {!reading ? <MagazinePreview reduced={reduced} onOpen={() => setReading(true)} /> : (
         <div ref={frameRef} className="relative mt-8 overflow-hidden border border-exo-cream/20 bg-exo-deep px-2 pb-4 pt-4 shadow-[0_25px_90px_rgba(0,0,0,0.3)] sm:mt-12 sm:p-5 md:mt-14 md:p-7 [&:fullscreen]:flex [&:fullscreen]:flex-col [&:fullscreen]:justify-center [&:fullscreen]:overflow-y-auto">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1 text-exo-cream sm:mb-5">
             <div className="flex items-center gap-2 font-display text-[0.65rem] uppercase tracking-[0.18em] sm:text-xs">
@@ -224,6 +291,7 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
           <div className={cn('relative overflow-auto', zoom ? 'max-h-[77vh]' : '')}>
             <div className={cn('flex min-w-0 items-center', zoom ? 'justify-start' : 'justify-center')}>
               <div
+                ref={readerRef}
                 role="group"
                 aria-label={'Lector de EXO, ' + pageLabel}
                 tabIndex={0}
@@ -391,6 +459,7 @@ export function PdfMagazineReader({ issue }: { issue: MagazineIssue }) {
               : 'En móvil, desliza para pasar páginas. Activa «Doble página» para ver la revista abierta y «Ampliar» para leer con mayor nitidez.'}
           </p>
         </div>
+        )}
       </div>
     </section>
   )
